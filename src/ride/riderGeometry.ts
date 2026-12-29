@@ -11,10 +11,12 @@ import * as THREE from 'three'
 import { mulberry32 } from '../scene/cityLayout'
 import type { PartSet } from './bikeMaterials'
 import { bins } from './bikeGeometry'
-import { ball, block, both, clamp01, mirrored, pipe, rod, skin, smooth, sweep, table, type Surface, type V3 } from './geometry'
+import { BEARD_ROWS, BEARD_TOP } from './riderBeard'
+import { HEAD_ROWS, HEAD_STEP, HEAD_TOP, LIP_CORNER, LIPS } from './riderFace'
+import { ball, block, both, clamp01, mirrored, pipe, rod, skin, smooth, sweep, through, type Surface, type V3 } from './geometry'
 
 /** Head joint (the head group's origin) in bike space. */
-export const HEAD_AT: V3 = [0, 1.392, 0.2]
+export const HEAD_AT: V3 = [0, 1.374, 0.2]
 /** Where the upper body bends over the tank. */
 export const WAIST: V3 = [0, 0.95, -0.36]
 /** Joints on his left; the right side mirrors them. */
@@ -23,6 +25,12 @@ export const HIP: V3 = [0.092, 0.93, -0.35]
 export const ANKLE: V3 = [0.196, 0.492, -0.365]
 export const ARM = { upper: 0.29, fore: 0.262 }
 export const LEG = { thigh: 0.425, shin: 0.485 }
+
+/** Cloth gathers into narrow ridges with flat valleys between them, and each ridge runs only part of the way round. */
+const fold = (t: number) => {
+  const ridge = (0.5 + 0.5 * Math.sin(t)) ** 2.4
+  return (1.7 * ridge - 0.5) * (0.62 + 0.38 * Math.sin(t * 0.37 + 1))
+}
 
 const NECK_AT: V3 = [0, 1.322, 0.118]
 
@@ -35,8 +43,8 @@ const TORSO = sweep(
     n: 2.35,
     // Folds where the jacket gathers at the waist, and long soft ones from the shoulders.
     folds: (u, a) =>
-      0.0055 * Math.sin(u * 52 + 2.2 * Math.cos(a) + Math.sin(a * 3)) * smooth(0.42, 0.1, u) +
-      0.004 * Math.sin(u * 22 + 3.2 * Math.sin(a * 2 + 0.6)) * smooth(0.22, 0.45, u) * smooth(0.9, 0.7, u) +
+      0.0062 * fold(u * 44 + 2.2 * Math.cos(a) + Math.sin(a * 3)) * smooth(0.42, 0.1, u) +
+      0.0045 * fold(u * 20 + 3.2 * Math.sin(a * 2 + 0.6)) * smooth(0.22, 0.45, u) * smooth(0.9, 0.7, u) +
       0.0025 * Math.sin(a * 6 + u * 13),
   },
 )
@@ -47,7 +55,7 @@ const BACK = 0.25
 export function makeTorso(): PartSet {
   const k = bins()
   const c: V3 = [0, 1.12, -0.18]
-  k.add('jacket', skin(TORSO, 56, 44, { round: true, out: c }))
+  k.add('jacket', skin(TORSO, 96, 60, { round: true, out: c }))
   // The open jacket: the dark tee shows between the two halves of the zip.
   const open = (t: number) => 0.05 + 0.022 * Math.sin(t * Math.PI)
   k.add('tee', skin(TORSO, 26, 10, { u: [0.1, 0.97], v: (t) => [CHEST - open(t), CHEST + open(t)], lift: 0.0015, out: c }))
@@ -64,8 +72,8 @@ export function makeTorso(): PartSet {
   const collar: Surface = (u, v, out) => {
     const a = (0.115 + 0.77 * u) * Math.PI * 2 // 0 is the throat
     const flare = 0.0695 + 0.012 * Math.sin(v * Math.PI) + 0.026 * v * v
-    const wing = 1 + 0.35 * v * smooth(0.12, 0, Math.min(u, 1 - u))
-    out.set(Math.sin(a) * flare * 1.02 * wing, 0.026 + 0.017 * Math.sin(v * 3.1) - 0.036 * v * v, Math.cos(a) * flare * wing)
+    const wing = 1 + 0.14 * v * smooth(0.16, 0, Math.min(u, 1 - u))
+    out.set(Math.sin(a) * flare * 1.02 * wing, 0.026 + 0.017 * Math.sin(v * 3.1) * (0.35 + 0.65 * smooth(0, 0.09, Math.min(u, 1 - u))) - 0.036 * v * v, Math.cos(a) * flare * wing)
     // Tilt with the neck.
     const y = out.y * 0.8 - out.z * 0.6
     const z = out.y * 0.6 + out.z * 0.8
@@ -79,8 +87,8 @@ export function makeTorso(): PartSet {
 export function makeNeck(): PartSet {
   const k = bins()
   const nape = (p: V3): V3 => [p[0] + HEAD_AT[0], p[1] + HEAD_AT[1], p[2] + HEAD_AT[2]]
-  k.add('skin', skin(sweep([nape([0, -0.118, -0.105]), nape([0, -0.08, -0.05]), nape([0, -0.05, -0.018]), nape([0, -0.02, -0.01])], [[0.06, 0.058], [0.053, 0.053], [0.053, 0.052], [0.05, 0.05]]), 12, 28, { round: true, out: nape([0, -0.07, -0.045]) }))
-  k.add('tee', skin(sweep([nape([0, -0.118, -0.102]), nape([0, -0.1, -0.078])], [[0.063, 0.064], [0.0585, 0.0595]]), 4, 40, { round: true, out: nape([0, -0.11, -0.09]) }))
+  k.add('skin', skin(sweep([nape([0, -0.112, -0.1]), nape([0, -0.078, -0.052]), nape([0, -0.045, -0.024]), nape([0, -0.01, -0.016])], [[0.0625, 0.061], [0.0565, 0.0575], [0.0555, 0.0565], [0.053, 0.054]]), 14, 36, { round: true, out: nape([0, -0.065, -0.045]) }))
+  k.add('tee', skin(sweep([nape([0, -0.112, -0.098]), nape([0, -0.093, -0.074])], [[0.066, 0.067], [0.061, 0.0625]]), 4, 40, { round: true, out: nape([0, -0.1, -0.09]) }))
   return k.done()
 }
 
@@ -106,22 +114,22 @@ export function makeLimbs() {
   // The sleeve head is closed and rounded, so the shoulder is one smooth shape.
   const sleeve = sweep(
     [[0, -0.066, 0], [0, -0.06, 0], [0, -0.042, 0], [0, -0.01, 0], [0, 0.06, 0], [0, 0.14, 0], [0, 0.22, 0], [0, ARM.upper + 0.02, 0]],
-    [[0.004, 0.004], [0.028, 0.03], [0.05, 0.054], [0.064, 0.069], [0.066, 0.071], [0.06, 0.063], [0.0565, 0.0585], [0.055, 0.056]],
-    { n: 2.1, folds: (u, a) => smooth(0.18, 0.4, u) * (0.0042 * Math.sin(u * 46 + 2.6 * Math.cos(a) + Math.sin(a * 2)) * smooth(0.5, 0.9, u) + 0.0024 * Math.sin(u * 17 + a * 2) + 0.0015 * Math.sin(a * 5 + u * 24)) },
+    [[0.004, 0.004], [0.026, 0.029], [0.045, 0.051], [0.057, 0.065], [0.0585, 0.066], [0.0535, 0.0585], [0.051, 0.0545], [0.0495, 0.052]],
+    { n: 2.1, folds: (u, a) => smooth(0.18, 0.4, u) * (0.0062 * fold(u * 34 + 5.2 * Math.cos(a + 0.7) + 1.6 * Math.sin(a * 2)) * smooth(0.45, 0.9, u) + 0.0042 * fold(u * 15 + a * 2 + 1.5 * Math.sin(a)) * smooth(0.75, 0.3, u)) },
   )
-  upper.add('jacket', skin(sleeve, 40, 28, { round: true, out: [0, 0.1, 0] }), ball(0.0545, [0, ARM.upper, 0], [1, 1, 1], 20))
+  upper.add('jacket', skin(sleeve, 84, 40, { round: true, out: [0, 0.1, 0] }), ball(0.049, [0, ARM.upper, 0], [1, 1, 1], 20))
   const fore = bins()
-  const cuffed = limb(ARM.fore, [[0.057, 0.058], [0.0565, 0.0585], [0.051, 0.052], [0.047, 0.046], [0.043, 0.041], [0.036, 0.032]], (u, a) => 0.0045 * Math.sin(u * 44 + 2 * Math.sin(a)) * smooth(0.75, 0.05, u) + 0.004 * Math.sin(u * 52) * smooth(0.6, 0.85, u), 0.012)
-  fore.add('jacket', skin(cuffed, 34, 24, { round: true }))
+  const cuffed = limb(ARM.fore, [[0.051, 0.053], [0.051, 0.054], [0.047, 0.049], [0.0435, 0.0435], [0.04, 0.039], [0.034, 0.031]], (u, a) => 0.0062 * fold(u * 30 + 4.6 * Math.sin(a + 0.4) + 1.2 * Math.cos(a * 2)) * smooth(0.8, 0.05, u) + 0.0058 * fold(u * 46 + 1.4 * Math.sin(a * 2)) * smooth(0.55, 0.85, u), 0.012)
+  fore.add('jacket', skin(cuffed, 76, 36, { round: true }))
   // Gathered cuff.
   fore.add('seam', skin(sweep([[0, ARM.fore - 0.018, 0], [0, ARM.fore + 0.004, 0], [0, ARM.fore + 0.022, 0]], [[0.036, 0.032], [0.039, 0.035], [0.035, 0.031]], { folds: (_u, a) => 0.0007 * Math.sin(a * 16) }), 6, 128, { round: true }))
 
   const thigh = bins()
-  const denim = limb(LEG.thigh, [[0.086, 0.092], [0.089, 0.095], [0.082, 0.086], [0.073, 0.076], [0.069, 0.0705], [0.059, 0.06]], (u, a) => 0.005 * Math.sin(u * 34 + 2.4 * Math.sin(a)) * (smooth(0.35, 0.02, u) + 0.8 * smooth(0.6, 0.72, u) * smooth(0.86, 0.76, u)) + 0.002 * Math.sin(u * 14 + a * 3), 0.03)
-  thigh.add('jeans', skin(denim, 36, 26, { round: true }), ball(0.0685, [0, LEG.thigh, 0], [1, 1, 1], 24))
+  const denim = limb(LEG.thigh, [[0.086, 0.092], [0.089, 0.095], [0.082, 0.086], [0.073, 0.076], [0.069, 0.0705], [0.059, 0.06]], (u, a) => 0.0062 * fold(u * 26 + 4.4 * Math.sin(a) + 1.3 * Math.cos(a * 2)) * (smooth(0.35, 0.02, u) + 0.8 * smooth(0.6, 0.72, u) * smooth(0.86, 0.76, u)) + 0.0028 * fold(u * 12 + a * 2 + Math.sin(a * 2)), 0.03)
+  thigh.add('jeans', skin(denim, 80, 38, { round: true }), ball(0.0685, [0, LEG.thigh, 0], [1, 1, 1], 24))
   const shin = bins()
-  const lower = limb(LEG.shin, [[0.05, 0.051], [0.0655, 0.067], [0.0625, 0.067], [0.055, 0.059], [0.051, 0.054], [0.058, 0.0635]], (u, a) => (0.0024 * smooth(0.4, 0.26, u) * smooth(0.14, 0.26, u) + 0.0042 * smooth(0.62, 0.86, u) * smooth(1, 0.94, u)) * Math.sin(u * 46 + 2 * Math.cos(a)) + 0.002 * Math.sin(u * 12 + a * 2), 0.01)
-  shin.add('jeans', skin(lower, 36, 24, { round: true }))
+  const lower = limb(LEG.shin, [[0.05, 0.051], [0.0655, 0.067], [0.0625, 0.067], [0.055, 0.059], [0.051, 0.054], [0.058, 0.0635]], (u, a) => (0.003 * smooth(0.4, 0.26, u) * smooth(0.14, 0.26, u) + 0.0062 * smooth(0.6, 0.86, u) * smooth(1, 0.94, u)) * fold(u * 34 + 4 * Math.cos(a) + 1.4 * Math.sin(a * 2)) + 0.0026 * fold(u * 11 + a * 2), 0.01)
+  shin.add('jeans', skin(lower, 84, 36, { round: true }))
   for (const s of [thigh, shin]) {
     // The outer seam.
     s.add('seam', skin(s === thigh ? denim : lower, 26, 1, { u: [0.05, 0.96], v: [-0.004, 0.004], lift: 0.0012, out: [0, 0.2, 0] }))
@@ -167,63 +175,87 @@ function makeBoot(): PartSet {
 
 // -------------------------------------------------------------------- head
 /** The face texture's reach; keep in step with tools/portrait/build_rider_face.py. */
-const FACE = { span: (110 * Math.PI) / 180, top: 0.11, bottom: -0.15 }
-const front = table([[-0.114, 0.018], [-0.109, 0.048], [-0.1, 0.071], [-0.085, 0.082], [-0.066, 0.0795], [-0.043, 0.0845], [-0.024, 0.086], [0, 0.0845], [0.024, 0.0835], [0.045, 0.0885], [0.066, 0.087], [0.086, 0.074], [0.106, 0.045], [0.12, 0.01]])
-const half = table([[-0.114, 0.012], [-0.109, 0.029], [-0.1, 0.0435], [-0.085, 0.0545], [-0.066, 0.0618], [-0.045, 0.0655], [-0.02, 0.0705], [0.005, 0.0735], [0.03, 0.0745], [0.06, 0.0735], [0.086, 0.063], [0.106, 0.039], [0.12, 0.01]])
-const back = table([[-0.114, 0.0], [-0.1, 0.02], [-0.07, 0.055], [-0.03, 0.082], [0.02, 0.095], [0.06, 0.091], [0.086, 0.076], [0.106, 0.047], [0.12, 0.01]])
+const FACE = { span: (110 * Math.PI) / 180, top: 0.09, bottom: -0.11 }
 const hill = (v: number, at: number, w: number) => Math.exp(-(((v - at) / w) ** 2))
 
-/** The sculpted head: distance from its axis at an angle (0 ahead) and a height. */
+const SHAPE = HEAD_ROWS.map((row) => row.split(' ').map((v) => Number(v) / 1e4))
+const COLS = SHAPE[0].length - 1
+/** Lowest point of the chin and the crown. */
+const CHIN_Y = HEAD_TOP - HEAD_STEP * (SHAPE.length - 1)
+
+const lipEdge = (e: number[], a: number) => {
+  const t = Math.min(e.length - 1.0001, ((a * 180) / Math.PI / LIP_CORNER) * (e.length - 1))
+  const i = Math.floor(t)
+  return (e[i] + (e[i + 1] - e[i]) * (t - i)) / 1e4
+}
+/**
+ * How far the lips stand off the measured face: two soft rolls that meet in a line, the lower one
+ * fuller, both thinning to the corners, with a shallow hollow under the lower lip.
+ */
+function lipShape(a: number, y: number) {
+  const out = (a * 180) / Math.PI / LIP_CORNER
+  if (out > 1.35 || y > -0.03 || y < -0.066) return 0
+  const line = lipEdge(LIPS.line, a)
+  const full = Math.sqrt(Math.max(0, 1 - out * out))
+  const roll = (t: number) => (t <= 0 || t >= 1 ? 0 : (Math.sin(Math.PI * t ** 0.8)) ** 0.85)
+  const upper = roll((y - line) / Math.max(0.0008, lipEdge(LIPS.top, a) - line))
+  const lower = roll((line - y) / Math.max(0.0008, line - lipEdge(LIPS.low, a)))
+  const seam = hill(y, line, 0.0007) * smooth(1.12, 0.9, out)
+  const under = hill(y, lipEdge(LIPS.low, a) - 0.0045, 0.0034) * smooth(1.1, 0.3, out)
+  return 0.0005 * upper * full + 0.0013 * lower * full - 0.0009 * seam - 0.0011 * under
+}
+
+/** The head as measured from his photo: distance from its axis at an angle (0 ahead) and a height. */
 function headRadius(a: number, y: number) {
-  const s = Math.abs(Math.sin(a))
-  const c = Math.cos(a)
-  // Rounder at the jaw, fuller at the temples.
-  const n = 2.06 + 0.22 * smooth(-0.06, 0.03, y)
-  const depth = c > 0 ? front(y) : back(y)
-  let r = 1 / ((s / half(y)) ** n + (Math.abs(c) / Math.max(0.004, depth)) ** n) ** (1 / n)
-  const x = r * Math.sin(a)
-  const ax = Math.abs(x)
-  if (c > 0) {
-    // Nose: a ridge that grows towards the tip, then turns under; and its wings.
-    const ridge = smooth(0.036, -0.008, y) * smooth(-0.0245, -0.0135, y)
-    r += 0.0235 * ridge * Math.exp(-((ax / (0.0068 + 0.0045 * smooth(0.02, -0.012, y))) ** 2.4))
-    r += 0.0075 * hill(y, -0.0145, 0.0068) * hill(ax, 0.0125, 0.0052)
-    // Eye sockets behind the glasses, brow, cheekbones, the hollow below them.
-    r -= 0.0085 * hill(y, 0.016, 0.014) * hill(ax, 0.031, 0.017)
-    r += 0.003 * hill(y, 0.037, 0.009) * hill(ax, 0.026, 0.022)
-    r += 0.0042 * hill(y, -0.014, 0.017) * hill(ax, 0.046, 0.017)
-    r -= 0.0018 * hill(y, -0.05, 0.018) * hill(ax, 0.047, 0.014)
-    // Lips with the line between them, the dip under them, the chin.
-    r += 0.0062 * hill(y, -0.0365, 0.0052) * hill(ax, 0.003, 0.0165)
-    r += 0.0066 * hill(y, -0.0495, 0.0056) * hill(ax, 0, 0.0145)
-    r -= 0.0028 * hill(y, -0.0432, 0.0021) * hill(ax, 0, 0.018)
-    r -= 0.0032 * hill(y, -0.0625, 0.0052) * hill(ax, 0, 0.016)
-    r += 0.0042 * hill(y, -0.0835, 0.011) * hill(ax, 0, 0.017)
-    // Philtrum, and the folds beside the mouth.
-    r -= 0.0012 * hill(y, -0.029, 0.005) * hill(ax, 0, 0.0028)
-    r -= 0.0014 * hill(y, -0.036 + (0.03 - ax) * 0.9, 0.006) * hill(ax, 0.0305, 0.005)
+  const f = clamp01((HEAD_TOP - y) / (HEAD_TOP - CHIN_Y)) * (SHAPE.length - 1)
+  const g = Math.min(1, Math.abs(a) / Math.PI) ** (1 / 1.5) * COLS
+  const i = Math.min(SHAPE.length - 2, Math.floor(f))
+  const j = Math.min(COLS - 1, Math.floor(g))
+  const cr = (p: number, q: number, r: number, s: number, t: number) => q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p)))
+  const row = (n: number) => {
+    const v = SHAPE[Math.max(0, Math.min(SHAPE.length - 1, n))]
+    return cr(v[Math.abs(j - 1)], v[j], v[j + 1], v[Math.min(COLS, j + 2)], g - j)
+  }
+  let r = Math.max(0.002, cr(row(i - 1), row(i), row(i + 1), row(i + 2), f - i))
+  // What 468 points are too coarse for: the lips, the groove above them, the wings of the nose.
+  const ax = Math.abs(r * Math.sin(a))
+  if (Math.abs(a) < 0.6) {
+    r += lipShape(Math.abs(a), y)
+    r -= 0.0008 * hill(y, -0.03, 0.005) * hill(ax, 0, 0.0026)
+    r += 0.0016 * hill(y, -0.0155, 0.0052) * hill(ax, 0.0158, 0.0034)
+    r -= 0.0014 * hill(y, -0.0135, 0.007) * hill(ax, 0.0205, 0.0026)
   }
   return r
 }
 
-const HEAD: Surface = (u, v, out) => {
-  const a = (u * 2 - 1) * Math.PI
-  const y = 0.12 - v * 0.234
+/** The point on the skin at an angle and a height. */
+function headAt(a: number, y: number, out: THREE.Vector3) {
   const r = headRadius(a, y)
   out.set(Math.sin(a) * r, y, Math.cos(a) * r)
   return Math.abs(a) < 1.4 && y < 0.02 ? smile(out) : out
 }
+/** Angle at a place across the mesh: finest at the nose and mouth. */
+const across = (u: number) => Math.sign(u * 2 - 1) * Math.abs(u * 2 - 1) ** 1.45 * Math.PI
+/** Height at a place down the mesh: rows gather at the mouth, about 0.5 mm apart there. */
+const ROWS = (() => {
+  const at = [0]
+  const n = 400
+  for (let i = 1; i <= n; i++) at.push(at[i - 1] + 1 + 3.4 * hill(HEAD_TOP - ((i - 0.5) / n) * (HEAD_TOP - CHIN_Y), -0.044, 0.014))
+  return at.map((v) => v / at[n])
+})()
+function down(v: number) {
+  let i = 0
+  while (i < ROWS.length - 2 && v > ROWS[i + 1]) i++
+  return HEAD_TOP - ((i + (v - ROWS[i]) / (ROWS[i + 1] - ROWS[i])) / (ROWS.length - 1)) * (HEAD_TOP - CHIN_Y)
+}
+const HEAD: Surface = (u, v, out) => headAt(across(u), down(v), out)
 
-/** Just short of a smile: the corners of the mouth lift a little, and the cheeks with them. */
+/** At rest, with the smallest lift at the corners of the mouth: content, not smiling. */
 function smile(p: THREE.Vector3) {
   const ax = Math.abs(p.x)
-  const side = Math.sign(p.x)
-  const corner = Math.exp(-(((ax - 0.031) / 0.0135) ** 2)) * hill(p.y, -0.048, 0.017)
-  const cheek = hill(ax, 0.043, 0.014) * hill(p.y, -0.02, 0.014)
-  const middle = hill(ax, 0, 0.012) * hill(p.y, -0.045, 0.012)
-  p.y += 0.0066 * corner + 0.001 * cheek - 0.0004 * middle
-  p.x += side * (0.0012 * corner + 0.0006 * cheek)
-  p.z += 0.0012 * cheek - 0.0012 * corner
+  const corner = hill(ax, 0.026, 0.0095) * hill(p.y, -0.043, 0.011)
+  p.y += 0.0012 * corner
+  p.z -= 0.0006 * corner
   return p
 }
 
@@ -247,27 +279,28 @@ const helmetAt = (grow: number): Surface => (u, v, out) => {
 
 export function makeHead(): PartSet {
   const k = bins()
-  const face = skin(HEAD, 112, 92, { round: true, out: [0, 0, 0] })
+  const face = skin(HEAD, 152, 190, { round: true, out: [0, 0, 0] })
   const uv = face.attributes.uv as THREE.BufferAttribute
   for (let i = 0; i < uv.count; i++) {
-    const a = (uv.getX(i) * 2 - 1) * Math.PI
-    uv.setXY(i, clamp01((a / FACE.span + 1) / 2), 1 - clamp01((0.12 - (1 - uv.getY(i)) * 0.234 - FACE.top) / (FACE.bottom - FACE.top)))
+    const a = across(uv.getX(i))
+    uv.setXY(i, clamp01((a / FACE.span + 1) / 2), 1 - clamp01((down(1 - uv.getY(i)) - FACE.top) / (FACE.bottom - FACE.top)))
   }
   k.add('face', face)
-  // Rectangular sunglasses, wrapped a little round the face.
+  // His rectangular sunglasses, at the size they have in the photo, wrapped a little round the face.
+  const EYE = 0.0145
   const wrap = (g: THREE.BufferGeometry) => {
     const p = g.attributes.position as THREE.BufferAttribute
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i)
       const y = p.getY(i)
-      p.setXYZ(i, x, y + 0.0185, p.getZ(i) + 0.1 - x * x * 3.6 + (y > 0 ? 0 : y * 0.12))
+      p.setXYZ(i, x, y + EYE, p.getZ(i) + 0.0975 - x * x * 3.2 + y * 0.1)
     }
     g.computeVertexNormals()
     return g
   }
   const outline = (grow: number) => {
     const s = new THREE.Shape()
-    const [x0, x1, y0, y1] = [0.0085 - grow, 0.06 + grow, -0.0195 - grow, 0.0175 + grow]
+    const [x0, x1, y0, y1] = [0.009 - grow, 0.0612 + grow, -0.0212 - grow, 0.02 + grow]
     const r = 0.009
     s.moveTo(x0 + r * 0.8, y1).lineTo(x1 - r, y1).quadraticCurveTo(x1, y1, x1 - 0.0005, y1 - r)
     s.lineTo(x1 - 0.004, y0 + r * 1.3).quadraticCurveTo(x1 - 0.005, y0, x1 - 0.005 - r * 1.3, y0)
@@ -275,38 +308,101 @@ export function makeHead(): PartSet {
     s.lineTo(x0, y1 - r).quadraticCurveTo(x0, y1, x0 + r * 0.8, y1)
     return s
   }
-  const ring = outline(0.0022)
+  const ring = outline(0.0016)
   ring.holes.push(new THREE.Path(outline(-0.0006).getPoints(10).reverse()))
-  const rim = wrap(new THREE.ExtrudeGeometry(ring, { depth: 0.0035, bevelEnabled: true, bevelSize: 0.0007, bevelThickness: 0.0007, bevelSegments: 2, curveSegments: 10 }))
+  const rim = wrap(new THREE.ExtrudeGeometry(ring, { depth: 0.0035, bevelEnabled: true, bevelSize: 0.0009, bevelThickness: 0.0009, bevelSegments: 4, curveSegments: 14 }))
+  // The lens fills the frame, bowed forwards a little.
+  const edge = outline(0.0003).getSpacedPoints(96)
   const lens: Surface = (u, v, out) => {
-    // An inset rounded rectangle, bowed forwards.
-    const x = 0.0088 + u * 0.0508
-    const y = 0.0172 - v * 0.0364
-    return out.set(x, y + 0.0185, 0.1015 - x * x * 3.6 + (y > 0 ? 0 : y * 0.12) + 0.0016 * Math.sin(u * Math.PI) * Math.sin(v * Math.PI))
+    const at = u * 96
+    const p = edge[Math.min(95, Math.floor(at))]
+    const q = edge[Math.min(96, Math.floor(at) + 1)]
+    const t = at - Math.min(95, Math.floor(at))
+    const x = 0.035 + (p.x + (q.x - p.x) * t - 0.035) * v
+    const y = -0.001 + (p.y + (q.y - p.y) * t + 0.001) * v
+    return out.set(x, y + EYE, 0.1008 - x * x * 3.2 + y * 0.1 + 0.0012 * (1 - ((x - 0.035) / 0.0275) ** 2) * (1 - ((y + 0.001) / 0.022) ** 2))
   }
   k.add('gloss', both(rim))
-  k.add('shades', both(skin(lens, 14, 10, { v: (t) => [0.02 + 0.1 * Math.abs(2 * t - 1) ** 8, 0.98 - 0.16 * Math.abs(2 * t - 1) ** 8], out: [0.033, 0.015, 0] })))
-  k.add('gloss', pipe([[-0.0075, 0.0265, 0.1025], [0, 0.028, 0.1035], [0.0075, 0.0265, 0.1025]], 0.0021, 8, 8))
-  k.add('gloss', both(skin(sweep([[0.0605, 0.028, 0.0885], [0.07, 0.0275, 0.078], [0.0775, 0.024, 0.045], [0.0785, 0.02, 0.0]], [[0.002, 0.0042], [0.002, 0.0042], [0.0016, 0.003], [0.0015, 0.0025]], { n: 4 }), 16, 10, { round: true })))
+  k.add('shades', both(skin(lens, 96, 12, { v: [0.002, 1], round: true, out: [0.035, 0.01, 0] })))
+  k.add('gloss', pipe([[-0.0085, 0.0262, 0.0998], [0, 0.0282, 0.1012], [0.0085, 0.0262, 0.0998]], 0.0019, 8, 8))
+  k.add('gloss', both(skin(sweep([[0.0622, 0.0275, 0.0868], [0.0715, 0.0272, 0.077], [0.0775, 0.0245, 0.045], [0.0775, 0.0205, 0.004], [0.0765, 0.014, -0.012]], [[0.0018, 0.0036], [0.0018, 0.0036], [0.0015, 0.003], [0.0014, 0.0026], [0.0012, 0.002]], { across: [1, 0, 0], n: 4 }), 22, 10, { round: true })))
 
-  // Ears: the rim, the bowl inside it, the lobe and the small flap in front.
+  // Ears: a leaf of cartilage standing a little off the head, with its rolled rim, the inner fold, the bowl and the lobe.
+  const rimX = [1, 5, 15, 27, 33, 32, 26, 17, 8, 2, 0, 0]
+  const rimY = [17, 27, 32.5, 28, 16, 3, -9, -20, -28, -24, -12, 4]
+  const loop = (v: number[], t: number) => through([v[11], ...v, v[0], v[1]], ((((t % 1) + 1) % 1) * 12 + 1) / 14)
+  const leaf = (back: boolean): Surface => (u, v, out) => {
+    const lobe = smooth(-8, -20, loop(rimY, u))
+    const free = smooth(3, 10, loop(rimX, u))
+    const x = (13 + (loop(rimX, u) - 13) * v) / 1000
+    const y = (5 + (loop(rimY, u) - 5) * v) / 1000
+    const relief = (0.0048 * hill(v, 0.9, 0.09) * free + 0.0036 * hill(v, 0.62, 0.11) * free * (1 - lobe) - 0.0055 * smooth(0.5, 0.15, v)) * (1 - 0.75 * lobe) - 0.002 * smooth(0.93, 1, v)
+    const n = back ? -0.0035 - 0.007 * (1 - v * v) : relief
+    // Turned out from the head by about 24 degrees, and leaning back.
+    return out.set(0.0722 + x * 0.4 + n * 0.91, 0.001 + y * 0.985, 0.002 - x * 0.91 - y * 0.17 + n * 0.4)
+  }
   const ear = (): THREE.BufferGeometry[] => [
-    pipe([[0.0715, 0.004, 0.002], [0.0765, 0.022, 0.001], [0.082, 0.032, -0.01], [0.0865, 0.026, -0.024], [0.0865, 0.006, -0.029], [0.082, -0.012, -0.021], [0.0775, -0.026, -0.009], [0.073, -0.026, 0.0]], 0.0046, 30, 9),
-    ball(0.026, [0.0765, 0.003, -0.011], [0.24, 1.05, 0.72], 20),
-    ball(0.0078, [0.0765, -0.025, -0.006], [0.62, 1.1, 1], 12),
-    ball(0.0052, [0.0752, -0.002, 0.003], [0.6, 1.2, 0.8], 10),
-    pipe([[0.0795, 0.018, -0.006], [0.0835, 0.014, -0.017], [0.083, 0.0, -0.02], [0.079, -0.012, -0.013]], 0.0032, 16, 7),
+    skin(leaf(false), 72, 26, { round: true, out: [-0.2, 0, -0.1] }),
+    skin(leaf(true), 48, 8, { round: true, out: [0.4, 0, 0.2] }),
+    ball(0.0052, [0.0748, 0.001, 0.0], [0.6, 1.25, 0.85], 14),
   ]
   k.add('skin', ...ear().map((g) => both(g)))
   return k.done()
 }
 
+/** His beard as separate short hairs, sown where it grows in the photo (riderBeard.ts), over the ones in the texture. */
+export function makeBeard(amount = 1): PartSet {
+  const k = bins()
+  const rand = mulberry32(41)
+  const p = new THREE.Vector3()
+  // Trimmed: no hair hangs over the lips.
+  const onLips = (a: number, y: number) => {
+    const d = Math.abs(a)
+    return (d * 180) / Math.PI < LIP_CORNER + 0.6 && y < lipEdge(LIPS.top, d) + 0.0005 && y > lipEdge(LIPS.low, d) - 0.0012
+  }
+  const hair = (a: number, y: number, da: number, dy: number, w: number, lift: number) => {
+    if (onLips(a, y)) return false
+    while (onLips(a + da, y + dy) || onLips(a + da / 2, y + dy / 2)) {
+      da *= 0.7
+      dy *= 0.7
+      if (dy > -0.0006) return false
+    }
+    const pts: V3[] = []
+    for (let i = 0; i <= 4; i++) {
+      const t = i / 4
+      headAt(a + da * t, y + dy * t, p)
+      const flat = Math.hypot(p.x, p.z) || 1
+      const up = lift * Math.sin(Math.PI * t * 0.62) - 0.0003
+      pts.push([p.x + (p.x / flat) * up, p.y, p.z + (p.z / flat) * up])
+    }
+    k.add('hair', skin(sweep(pts, [[w, w], [w, w], [w * 0.8, w * 0.8], [w * 0.55, w * 0.55], [w * 0.12, w * 0.12]]), 5, 4, { round: true }))
+    return true
+  }
+  for (let i = 0, tries = 0; i < 820 * amount && tries < 30000; tries++) {
+    const row = Math.floor(rand() * BEARD_ROWS.length)
+    const deg = rand() * 35
+    const thick = Number(BEARD_ROWS[row][Math.floor(deg)]) / 9
+    if (rand() > thick ** 1.9) continue
+    const s = rand() < 0.5 ? -1 : 1
+    const y = BEARD_TOP - (row + rand()) * 0.001
+    const a = (s * deg * Math.PI) / 180
+    // The tips of the moustache end cleanly, level with the corners of the mouth.
+    if (y < -0.0465 && y > -0.0535) continue
+    const grew = y > -0.05
+      // The moustache is combed out and down from the middle.
+      ? hair(a, y, s * (0.03 + 0.05 * rand()) * Math.min(1, deg / 5), -0.0022 - 0.0018 * rand(), 0.00015 + rand() * 0.00012, 0.0005 + rand() * 0.0006)
+      : hair(a, y, -a * 0.1 + (rand() - 0.5) * 0.03, -0.0035 - rand() * 0.0035, 0.00016 + rand() * 0.00014, 0.0008 + rand() * 0.001)
+    if (grew) i++
+  }
+  return k.done()
+}
+
 /** Lower edge of the hair at an angle from straight ahead: hairline, sideburns, round the ears, nape. */
 const hairEdge = (d: number) =>
-  0.074 - 0.03 * smooth(0.75, 1.08, d) - 0.052 * smooth(1.12, 1.24, d) + 0.044 * smooth(1.36, 1.5, d) - 0.108 * smooth(1.86, 2.5, d)
+  0.0705 - 0.0245 * smooth(0.75, 1.08, d) - 0.014 * smooth(1.1, 1.26, d) + 0.004 * smooth(1.36, 1.5, d) - 0.106 * smooth(1.86, 2.5, d)
 
 /** The middle of the skull, which the hair grows away from. */
-const CROWN: V3 = [0, 0.028, -0.006]
+const CROWN: V3 = [0, 0.024, -0.006]
 
 /** The scalp in a direction from the middle of the skull. */
 function scalp(d: THREE.Vector3, out: THREE.Vector3) {
@@ -317,7 +413,7 @@ function scalp(d: THREE.Vector3, out: THREE.Vector3) {
     const x = CROWN[0] + d.x * r
     const y = CROWN[1] + d.y * r
     const z = CROWN[2] + d.z * r
-    if (y < 0.1195 && Math.hypot(x, z) < headRadius(Math.atan2(x, z), y)) lo = r
+    if (y < HEAD_TOP - 0.0005 && Math.hypot(x, z) < headRadius(Math.atan2(x, z), y)) lo = r
     else hi = r
   }
   return out.set(CROWN[0] + d.x * lo, CROWN[1] + d.y * lo, CROWN[2] + d.z * lo)
@@ -328,24 +424,30 @@ function hairDepth(p: THREE.Vector3) {
   const a = Math.atan2(p.x, p.z)
   const d = Math.abs(a)
   const edge = hairEdge(d)
-  const top = smooth(0.05, 0.1, p.y)
-  const quiff = smooth(-0.01, 0.07, p.z) * smooth(0.066, 0.094, p.y)
-  const side = 0.007 + 0.007 * smooth(0.02, 0.07, p.y) + 0.007 * smooth(1.9, 2.7, d)
-  const full = side * (1 - top) + 0.025 * top + 0.012 * quiff
-  // Fuller on the side it is combed towards.
-  return full * (1 + 0.16 * top * smooth(-0.05, 0.05, p.x)) * smooth(edge - 0.003, edge + 0.013, p.y)
+  const top = smooth(0.045, 0.092, p.y)
+  const quiff = smooth(-0.02, 0.06, p.z) * smooth(0.06, 0.088, p.y)
+  const side = 0.0045 + 0.0075 * smooth(0.015, 0.065, p.y) + 0.008 * smooth(1.9, 2.7, d)
+  const full = side * (1 - top) + 0.021 * top + 0.011 * quiff
+  // Soft waves across the comb, and fuller on the side it is swept to.
+  const wave = 1 + (0.1 * Math.sin(p.z * 95 + p.x * 38) + 0.06 * Math.sin(p.z * 170 - p.x * 60 + 1.3)) * top
+  return full * wave * (1 + 0.16 * top * smooth(-0.05, 0.05, p.x)) * smooth(edge - 0.003, edge + 0.014, p.y)
 }
 
 /** Which way the hair is combed at a point on the head. */
 function comb(p: THREE.Vector3, out: THREE.Vector3) {
-  const top = smooth(0.052, 0.088, p.y)
   const front = smooth(0.0, 0.075, p.z)
+  // The fringe is swept sideways as well, right down to the hairline.
+  const top = Math.max(smooth(0.052, 0.088, p.y), 0.8 * front * smooth(0.05, 0.03, Math.abs(p.x + 0.01)))
   // On top it is swept over to his left, lifting at the front; the sides run back and down.
   out.set(0.95 * top, -0.85 * (1 - top) - 0.1, (0.42 - 0.5 * front) * top - 0.62 * (1 - top) * smooth(-0.09, 0.02, p.z))
   return out.normalize()
 }
 
-/** His hair: a full dark shape under several hundred separate locks that follow the comb. */
+/**
+ * His hair: a full dark shape under combed clumps. A clump is a flat, tapering
+ * ribbon a few millimetres wide; the fine strands in it are drawn by the material,
+ * so from a distance the hair stays calm instead of breaking up into dots.
+ */
 export function makeHair(locks = 1): PartSet {
   const k = bins()
   const d = new THREE.Vector3()
@@ -355,43 +457,50 @@ export function makeHair(locks = 1): PartSet {
   const body: Surface = (u, v, out) => {
     const a = (u * 2 - 1) * Math.PI
     // From the crown down to the hairline at this angle.
-    const edge = hairEdge(Math.abs(a)) - 0.003 - 0.0035 * Math.sin(a * 9 + 1) * smooth(1, 0.7, Math.abs(a))
+    const edge = hairEdge(Math.abs(a)) - 0.002 - 0.0025 * Math.sin(a * 9 + 1) * smooth(1, 0.7, Math.abs(a))
     const low = Math.atan2(headRadius(a, edge), edge - CROWN[1])
     const t = 0.0004 + v * low
     d.set(Math.sin(a) * Math.sin(t), Math.cos(t), Math.cos(a) * Math.sin(t))
     scalp(d, out)
-    const up = hairDepth(out)
-    return out.addScaledVector(d, up * 0.8 + 0.0006)
+    return out.addScaledVector(d, hairDepth(out) * 0.86 + 0.0006)
   }
-  k.add('hair', skin(body, 96, 36, { round: true, out: CROWN }))
+  k.add('hair', skin(body, 96, 40, { round: true, out: CROWN }))
 
   const rand = mulberry32(77)
   const flow = new THREE.Vector3()
-  const grow = (start: THREE.Vector3, len: number, w: number, lift: number, fan: number) => {
+  const wide = new THREE.Vector3()
+  const grow = (start: THREE.Vector3, len: number, w: number, lift: number, fan: number, flat = 0.3) => {
     const pts: V3[] = []
     const at = start.clone()
-    const steps = 7
+    const steps = 8
+    let side: V3 = [1, 0, 0]
     for (let q = 0; q <= steps; q++) {
       const t = q / steps
       d.copy(at).sub(mid).normalize()
       scalp(d, base)
       // Over the forehead a lock ends near the hairline, a little lower on the side it is swept to.
       const a = Math.atan2(base.x, base.z)
-      if (pts.length > 3 && Math.abs(a) < 1.2 && base.y < hairEdge(Math.abs(a)) - 0.002 - 0.009 * smooth(-0.02, 0.045, base.x)) break
-      const up = Math.max(hairDepth(base), 0.0016) * (0.62 + 0.44 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.86))) + lift * Math.sin(Math.PI * t * 0.8)
+      const ahead = Math.abs(a)
+      if (pts.length > 3 && ahead < 1.2 && base.y < hairEdge(ahead) - 0.001 - 0.01 * smooth(-0.02, 0.045, base.x)) break
+      // Beside the ear they stop where the short fade begins.
+      if (pts.length > 2 && ahead >= 1.2 && ahead < 1.75 && base.y < hairEdge(ahead) - 0.001) break
+      // Rooted under the surface, lying on it, the tip tucked back in.
+      const up = Math.max(hairDepth(base), 0.0012) * (0.7 + 0.34 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.82))) + lift * Math.sin(Math.PI * t * 0.85)
       n.copy(base).addScaledVector(d, up)
       pts.push([n.x, n.y, n.z])
       comb(base, flow)
       flow.x += fan * 0.4
       flow.z += fan
       flow.addScaledVector(d, -flow.dot(d)).normalize()
+      if (q === 3) side = wide.crossVectors(d, flow).toArray() as V3
       at.copy(base).addScaledVector(flow, len / steps)
     }
-    const wide = (i: number) => Math.sin(Math.PI * Math.min(1, 0.2 + (0.8 * i) / (pts.length - 1))) ** 0.75 + 0.02
-    k.add('hair', skin(sweep(pts, pts.map((_, i) => [w * wide(i), w * 0.45 * wide(i)])), 11, 5, { round: true }))
+    if (pts.length < 3) return
+    const shape = (i: number) => Math.sin(Math.PI * Math.min(1, 0.24 + (0.76 * i) / (pts.length - 1))) ** 0.8 + 0.03
+    k.add('hair', skin(sweep(pts, pts.map((_, i) => [w * shape(i), Math.max(0.00012, w * flat * shape(i))]), { across: side }), 12, 8, { round: true }))
   }
   const sow = (count: number, pick: () => boolean, one: () => void) => {
-    for (let i = 0, tries = 0; i < count && tries < count * 20; tries++) {
+    for (let i = 0, tries = 0; i < count && tries < count * 30; tries++) {
       // An even spread of directions over the upper head.
       const y = 1 - rand() * 1.75
       const a = rand() * Math.PI * 2
@@ -404,9 +513,16 @@ export function makeHair(locks = 1): PartSet {
     }
   }
   const inside = (m: number) => base.y > hairEdge(Math.abs(Math.atan2(base.x, base.z))) + m
-  // Long locks on top, short ones round the sides and the back.
-  sow(Math.round(430 * locks), () => base.y > 0.066 && inside(0.002), () => grow(base.clone(), 0.05 + rand() * 0.04, 0.0016 + rand() * 0.0024, 0.001 + rand() * 0.0035, (rand() - 0.5) * 0.5))
-  sow(Math.round(460 * locks), () => base.y <= 0.074 && inside(0.004), () => grow(base.clone(), 0.018 + rand() * 0.018, 0.0011 + rand() * 0.0013, rand() * 0.0015, (rand() - 0.5) * 0.35))
+  const angle = () => Math.abs(Math.atan2(base.x, base.z))
+  // Clumps start higher at the temples, where the edge of the hair is clean.
+  const temple = () => 0.004 + 0.012 * hill(angle(), 0.95, 0.25)
+  // Long clumps on top, swept over; shorter ones round the sides and the back.
+  sow(Math.round(420 * locks), () => base.y > 0.06 && inside(temple()), () => grow(base.clone(), 0.05 + rand() * 0.045, 0.0016 + rand() ** 1.5 * 0.0032, rand() ** 2 * 0.003, (rand() - 0.5) * 0.45))
+  sow(Math.round(420 * locks), () => base.y <= 0.07 && inside(temple()), () => grow(base.clone(), 0.02 + rand() * 0.022, 0.0012 + rand() * 0.0018, rand() * 0.0009, (rand() - 0.5) * 0.3))
+  // A few loose strands over them.
+  sow(Math.round(130 * locks), () => base.y > 0.066 && inside(0.004), () => grow(base.clone(), 0.045 + rand() * 0.04, 0.0004 + rand() * 0.0004, 0.001 + rand() * 0.003, (rand() - 0.5) * 0.9, 0.7))
+  // The hairline is not a line: fine short hairs grow out of the skin along it.
+  sow(Math.round(260 * locks), () => inside(0.001) && !inside(0.01) && angle() < 1.25, () => grow(base.clone(), 0.016 + rand() * 0.016, 0.00022 + rand() * 0.0003, rand() * 0.0008, (rand() - 0.5) * 0.4, 0.7))
   return k.done()
 }
 
@@ -442,7 +558,7 @@ export function makeHelmet(): PartSet {
   for (const s of [-1, 1]) strip(s * 0.0205, s * 0.0235, 'white')
   // Side buttons and the chin strap.
   k.add('steel', both(rod([0.1195, 0.036, -0.01], [0.1225, 0.036, -0.01], 0.0085, 16)))
-  k.add('leather', both(skin(sweep([[0.086, -0.045, 0.012], [0.071, -0.08, 0.02], [0.04, -0.111, 0.03], [0, -0.1205, 0.036]], [[0.009, 0.0016], [0.009, 0.0016], [0.009, 0.0016], [0.009, 0.0016]], { across: [0, 0, 1], n: 4 }), 18, 8, { round: true })))
+  k.add('leather', both(skin(sweep([[0.086, -0.045, 0.012], [0.07, -0.068, 0.02], [0.04, -0.09, 0.03], [0, -0.0975, 0.036]], [[0.009, 0.0016], [0.009, 0.0016], [0.009, 0.0016], [0.009, 0.0016]], { across: [0, 0, 1], n: 4 }), 18, 8, { round: true })))
   return k.done()
 }
 

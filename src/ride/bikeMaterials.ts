@@ -203,7 +203,7 @@ function cloth(kind: 'denim' | 'jacket') {
 function denimColor() {
   const [c, g] = canvas(512, 512)
   const rand = mulberry32(21)
-  g.fillStyle = '#2b4a6d'
+  g.fillStyle = '#233f60'
   g.fillRect(0, 0, 512, 512)
   // The front of the leg is three quarters of the way down this picture.
   for (let r = 150; r > 10; r -= 10) {
@@ -225,12 +225,39 @@ function pores() {
   const rand = mulberry32(5)
   const px = g.createImageData(256, 256)
   for (let i = 0; i < px.data.length; i += 4) {
-    const v = 128 + (rand() - 0.5) * 34 - (rand() > 0.985 ? 60 : 0)
+    const v = 128 + (rand() - 0.5) * 40 - (rand() > 0.95 ? 45 + rand() * 50 : 0)
     px.data[i] = px.data[i + 1] = px.data[i + 2] = v
     px.data[i + 3] = 255
   }
   g.putImageData(px, 0, 0)
-  return tile(c, 7, 7)
+  return tile(c, 11, 11)
+}
+
+/**
+ * Living skin. Light enters it and comes out a little way off, redder, so the edge
+ * of a shadow on a face is soft and warm rather than grey. The brow, nose and chin
+ * are a little oily and shine; the cheeks do not.
+ */
+function living(m: THREE.MeshPhysicalMaterial, zones: boolean) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace(
+        /vec3 irradiance = dotNL \* directLight\.color;/,
+        `vec3 seep = vec3( 0.22, 0.09, 0.055 );
+        vec3 irradiance = dotNL * directLight.color;
+        vec3 through = saturate( ( vec3( dot( geometryNormal, directLight.direction ) ) + seep ) / ( 1.0 + seep ) ) * directLight.color;`,
+      ).replace(/directDiffuse \+= irradiance \* diffuseBRDF/, 'directDiffuse += through * diffuseBRDF'))
+    if (zones)
+      sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        vec2 at = vMapUv - vec2( 0.5, 0.0 );
+        float oil = exp( -pow( at.x / 0.05, 2.0 ) ) * smoothstep( 0.37, 0.5, at.y ) + 0.8 * exp( -pow( at.x / 0.16, 2.0 ) - pow( ( at.y - 0.82 ) / 0.09, 2.0 ) ) + 0.5 * exp( -pow( ( abs( at.x ) - 0.16 ) / 0.05, 2.0 ) - pow( ( at.y - 0.55 ) / 0.05, 2.0 ) );
+        roughnessFactor = mix( 0.62, 0.4, clamp( oil, 0.0, 1.0 ) );
+        // The lips are a little moist, the lower one most.
+        float lips = smoothstep( 1.0, 0.7, length( vec2( at.x / 0.078, ( at.y - 0.318 ) / 0.045 ) ) );
+        roughnessFactor = mix( roughnessFactor, mix( 0.46, 0.38, smoothstep( 0.34, 0.32, at.y ) ), lips );`)
+  }
+  m.customProgramCacheKey = () => (zones ? 'skin-face' : 'skin')
+  return m
 }
 
 /** Strands of hair along the combing direction. */
@@ -277,7 +304,7 @@ export function makeMaterials(env: THREE.Texture | null = null) {
   const m = {
     paint: new THREE.MeshPhysicalMaterial({ ...paint, color: LIME }),
     livery: new THREE.MeshPhysicalMaterial({ ...paint, map: maps.livery }),
-    gloss: new THREE.MeshPhysicalMaterial({ color: '#0b0d11', metalness: 0.15, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.1 }),
+    gloss: new THREE.MeshPhysicalMaterial({ color: '#0b0d11', metalness: 0.15, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.22 }),
     matte: new THREE.MeshStandardMaterial({ color: '#14161a', roughness: 0.8, envMapIntensity: 0.6 }),
     seat: new THREE.MeshStandardMaterial({ color: '#17181c', roughness: 0.66, bumpMap: maps.grain, bumpScale: 0.5 }),
     white: new THREE.MeshPhysicalMaterial({ color: '#e9edf2', roughness: 0.3, clearcoat: 1 }),
@@ -294,18 +321,20 @@ export function makeMaterials(env: THREE.Texture | null = null) {
     mirror: new THREE.MeshStandardMaterial({ color: '#dfe6ee', metalness: 1, roughness: 0.03 }),
     lens: new THREE.MeshPhysicalMaterial({ color: '#0a0e14', metalness: 0.4, roughness: 0.06, clearcoat: 1, envMapIntensity: 1.6 }),
     plate: new THREE.MeshStandardMaterial({ map: maps.plate, roughness: 0.45, emissive: '#ffffff', emissiveMap: maps.plate, emissiveIntensity: 0.32 }),
-    lamp: new THREE.MeshBasicMaterial({ color: '#f2f8ff', toneMapped: false }),
+    // Brighter than white, so they glow (see scene/post.ts).
+    lamp: new THREE.MeshBasicMaterial({ color: new THREE.Color('#e9f3ff').multiplyScalar(7), toneMapped: false }),
     tail: new THREE.MeshBasicMaterial({ color: '#c3122a', toneMapped: false }),
     amber: new THREE.MeshStandardMaterial({ color: '#c96a08', emissive: '#ff8a14', emissiveIntensity: 0.35, roughness: 0.25 }),
     // The rider, dressed as in the photo.
-    jacket: new THREE.MeshPhysicalMaterial({ color: '#8fa8c2', roughness: 0.78, bumpMap: maps.jacket, bumpScale: 5, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color('#dfeaf7'), side: THREE.DoubleSide }),
-    seam: new THREE.MeshStandardMaterial({ color: '#7f95ad', roughness: 0.9 }),
-    tee: new THREE.MeshStandardMaterial({ color: '#1d2430', roughness: 0.9, bumpMap: maps.jacket, bumpScale: 3 }),
-    jeans: new THREE.MeshStandardMaterial({ map: maps.jeans, roughness: 0.88, bumpMap: maps.denim, bumpScale: 5 }),
+    jacket: new THREE.MeshPhysicalMaterial({ color: '#8299b3', roughness: 0.82, bumpMap: maps.jacket, bumpScale: 1.6, envMapIntensity: 0.42, sheen: 0.25, sheenRoughness: 0.6, sheenColor: new THREE.Color('#dfeaf7'), side: THREE.DoubleSide }),
+    seam: new THREE.MeshStandardMaterial({ color: '#66798e', roughness: 0.9, envMapIntensity: 0.4 }),
+    tee: new THREE.MeshStandardMaterial({ color: '#1b212b', roughness: 0.9, bumpMap: maps.jacket, bumpScale: 1.5, envMapIntensity: 0.4 }),
+    jeans: new THREE.MeshStandardMaterial({ map: maps.jeans, roughness: 0.9, bumpMap: maps.denim, bumpScale: 1.7, envMapIntensity: 0.4 }),
     // Skin: soft and slightly moist, with a warm edge where light passes through.
-    face: new THREE.MeshPhysicalMaterial({ map: face, color: '#fff5e8', roughness: 0.5, bumpMap: maps.pores, bumpScale: 0.25, sheen: 0.14, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffb08c'), specularIntensity: 0.55, clearcoat: 0.12, clearcoatRoughness: 0.45 }),
-    skin: new THREE.MeshPhysicalMaterial({ color: '#dcaa94', roughness: 0.52, bumpMap: maps.pores, bumpScale: 0.25, sheen: 0.14, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffb08c'), specularIntensity: 0.55 }),
-    hair: new THREE.MeshStandardMaterial({ color: '#0d0d11', roughness: 0.52, envMapIntensity: 0.7, bumpMap: maps.strands, bumpScale: 0.8 }),
+    face: living(new THREE.MeshPhysicalMaterial({ map: face, color: '#ecd0ba', roughness: 0.52, bumpMap: maps.pores, bumpScale: 0.45, envMapIntensity: 0.62, sheen: 0.14, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffb08c'), specularIntensity: 0.6 }), true),
+    // The face's plain skin colour under the same tint, so ears and neck match it.
+    skin: living(new THREE.MeshPhysicalMaterial({ color: new THREE.Color('rgb(225, 183, 172)').multiply(new THREE.Color('#ecd0ba')), roughness: 0.54, bumpMap: maps.pores, bumpScale: 0.45, envMapIntensity: 0.62, sheen: 0.14, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffb08c'), specularIntensity: 0.55 }), false),
+    hair: new THREE.MeshStandardMaterial({ color: '#0b0a0c', roughness: 0.58, envMapIntensity: 0.45, bumpMap: maps.strands, bumpScale: 1.1 }),
     shades: new THREE.MeshPhysicalMaterial({ color: '#05070a', metalness: 0.55, roughness: 0.05, clearcoat: 1, envMapIntensity: 2 }),
     helmet: new THREE.MeshPhysicalMaterial({ color: '#0d0f13', roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, side: THREE.DoubleSide }),
     leather: new THREE.MeshStandardMaterial({ color: '#141519', roughness: 0.5, bumpMap: maps.grain, bumpScale: 0.6 }),

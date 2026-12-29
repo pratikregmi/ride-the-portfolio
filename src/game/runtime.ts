@@ -1,4 +1,6 @@
 import type { Building } from '../scene/cityLayout'
+import { lightScene } from '../lib/capabilities'
+import { FLEET, createTraffic } from './carSim'
 import { Input } from './input'
 import { buildLevel, type District, type Level, type PlacedBadge, type PlacedLandmark } from './level'
 import { createPlayer, resetPlayer, type Player } from './physics'
@@ -10,6 +12,7 @@ export interface GameEvents {
   onDiscover: (landmark: PlacedLandmark) => void
   onFirstSwing: () => void
   onFirstClimb: () => void
+  onFirstRide: () => void
   onRoof: (count: number) => void
   onSummit: () => void
   onZone: (district: District | null) => void
@@ -29,6 +32,9 @@ export interface GameRuntime {
   summitReached: boolean
   firstSwing: boolean
   firstClimb: boolean
+  firstRide: boolean
+  /** Clock of the signals, in seconds. */
+  trafficTime: number
   zoneId: string | null
   cam: { yaw: number; pitch: number; idle: number }
   events: GameEvents
@@ -42,6 +48,7 @@ const START_YAW = -Math.PI * 0.75
 
 export function createRuntime(): GameRuntime {
   const level = buildLevel()
+  level.vehicles = createTraffic(lightScene ? FLEET.light : FLEET.full)
   return {
     level,
     player: createPlayer(level.spawn),
@@ -55,9 +62,11 @@ export function createRuntime(): GameRuntime {
     summitReached: false,
     firstSwing: false,
     firstClimb: false,
+    firstRide: false,
+    trafficTime: 0,
     zoneId: null,
     cam: { yaw: START_YAW, pitch: 0.28, idle: 0 },
-    events: { onCollect: noop, onDiscover: noop, onFirstSwing: noop, onFirstClimb: noop, onRoof: noop, onSummit: noop, onZone: noop },
+    events: { onCollect: noop, onDiscover: noop, onFirstSwing: noop, onFirstClimb: noop, onFirstRide: noop, onRoof: noop, onSummit: noop, onZone: noop },
     hud: { timer: null, reticle: null, labels: [] },
   }
 }
@@ -72,6 +81,7 @@ export function resetRuntime(rt: GameRuntime) {
   rt.summitReached = false
   rt.firstSwing = false
   rt.firstClimb = false
+  rt.firstRide = false
   rt.zoneId = null
   rt.cam.yaw = START_YAW
   rt.cam.pitch = 0.28

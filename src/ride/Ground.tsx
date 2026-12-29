@@ -2,12 +2,13 @@
  * Streets, pavements and kerbs in one procedural shader: four-lane asphalt
  * with worn markings (double yellow centre line, dashed lane lines, edge
  * lines, zebra crossings and stop lines on the approach side, for traffic
- * keeping left), glossy patches that catch the lamps, tiled pavements raised
- * on kerbs, the plaza's paving and glowing markers where the tour stops.
+ * keeping left), wet from a shower that has just passed: puddles and damp
+ * tracks mirror the street (see scene/mirror.ts). Tiled pavements raised on kerbs, the plaza's paving and glowing markers where the tour stops.
  */
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { MIRROR, type Mirror } from '../scene/mirror'
 import { COMMON, FINISH, shared } from './shaders'
 import { COLS, EDGE, LINES, MAX_STOPS, ROAD, WALK, type Stop } from './world'
 
@@ -26,6 +27,9 @@ void main() {
 
 const fragment = /* glsl */ `
 ${COMMON}
+#ifdef WET
+${MIRROR}
+#endif
 uniform vec4 uStops[${MAX_STOPS}];
 uniform vec3 uStopColors[${MAX_STOPS}];
 varying vec3 vWorld;
@@ -81,6 +85,9 @@ void main() {
   float edge = max(abs(p.x), abs(p.z));
   vec3 albedo = vec3(0.05);
   float gloss = 0.0;
+  // Water: how damp the surface is, and where it stands in puddles.
+  float damp = 0.0;
+  float puddle = 0.0;
   vec3 emit = vec3(0.0);
 
   if (edge > ${EDGE.toFixed(2)} + 0.02) {
@@ -105,7 +112,10 @@ void main() {
       // Tar lines where the road was mended.
       float seam = abs(vnoise(p.xz * 0.11 + 21.0) - 0.5);
       albedo *= 1.0 - 0.3 * (1.0 - smoothstep(0.0015, 0.005 + fwidth(seam), seam)) * step(0.45, vnoise(p.xz * 0.04));
-      gloss = 0.25 + 0.6 * smoothstep(0.45, 0.75, fbm(p.xz * 0.06 + 3.7));
+      float low = fbm(p.xz * 0.085 + 3.7) + 0.16 * vnoise(p.xz * 0.9);
+      puddle = smoothstep(0.585, 0.665, low);
+      damp = 0.42 + 0.58 * smoothstep(0.36, 0.6, low);
+      gloss = 0.3 + 0.5 * damp;
       if (!(ax < 8.0 && az < 8.0)) {
         bool vertical = ax < 8.0;
         float o = vertical ? ox : oz;
@@ -114,9 +124,13 @@ void main() {
         float across = vertical ? oz : ox;
         float aac = abs(across);
         float aa = max(fwidth(a), 0.002) * 1.2;
-        float track = band(a, 1.2, 0.28, aa) + band(a, 2.3, 0.28, aa) + band(a, 4.7, 0.28, aa) + band(a, 5.8, 0.28, aa);
-        albedo *= 1.0 - 0.2 * track;
-        gloss += 0.3 * track;
+        // Where the tyres run it is smoother and a little darker, with no hard edge to it.
+        vec4 tr = (vec4(a) - vec4(1.2, 2.3, 4.7, 5.8)) / 0.34;
+        float track = dot(exp(-tr * tr), vec4(1.0)) * (0.55 + 0.45 * vnoise(vec2(along * 0.13, o * 0.7)));
+        albedo *= 1.0 - 0.13 * track;
+        damp = min(1.0, damp + 0.12 * track);
+        // Water runs to the gutter.
+        puddle = max(puddle, smoothstep(0.42, 0.62, vnoise(vec2(along * 0.17, 3.0)) * 0.7 + 0.3 * vnoise(p.xz * 1.3)) * smoothstep(7.0, 7.9, a));
         vec3 paint = vec3(0.0);
         float pm = 0.0;
         if (aac > 13.0) {
@@ -136,6 +150,7 @@ void main() {
         float wear = 0.5 + 0.5 * vnoise(p.xz * 1.7);
         albedo = mix(albedo, paint, pm * wear);
         gloss *= 1.0 - 0.6 * pm;
+        damp *= 1.0 - 0.35 * pm;
       }
       // Tour stops: a ring on the road, pulsing for the next one.
       for (int i = 0; i < ${MAX_STOPS}; i++) {
@@ -177,6 +192,8 @@ void main() {
     }
   }
 
+  // Wet stone is darker, not only shinier.
+  albedo *= 1.0 - 0.6 * max(damp * 0.75, puddle);
   // Light: sky and moon, street lamps with glossy reflections on wet-looking asphalt, the bike's headlight.
   vec3 col = albedo * (vec3(0.05, 0.06, 0.09) + vec3(0.12, 0.14, 0.2) * max(dot(n, uMoonDir), 0.0));
   if (camDist < 420.0 && edge < ${EDGE.toFixed(2)} + 12.0) {
@@ -184,13 +201,30 @@ void main() {
     float spec;
     streetLamps(p, n, V, dif, spec);
     col += albedo * uLampColor * dif * 2.2;
+#ifdef WET
+    col += uLampColor * spec * gloss * 0.22;
+#else
     col += uLampColor * spec * gloss * 0.7;
+#endif
   }
   vec3 Lh;
   float h = headlight(p, n, Lh);
   col += albedo * vec3(1.0, 0.97, 0.92) * h * 34.0;
   col += vec3(1.0, 0.97, 0.92) * h * gloss * pow(max(dot(n, normalize(Lh + V)), 0.0), 40.0) * 4.0;
   col += emit;
+#ifdef WET
+  if (damp > 0.0 && uMirrorOn > 0.5 && camDist < 260.0) {
+    // The stones tilt the mirror where the water is thin; in a puddle it lies flat.
+    float rough = 1.0 - puddle;
+    vec2 tilt = (vec2(vnoise(p.xz * 21.0), vnoise(p.xz * 21.0 + 37.0)) - 0.5) * 0.05 * rough * smoothstep(40.0, 4.0, camDist);
+    float fres = 0.03 + 0.97 * pow(1.0 - max(V.y, 0.0), 5.0);
+    vec3 m = mirrored(p, tilt, 0.1 + 0.8 * rough);
+    // Lights carry in water; dim walls hardly do.
+    float ml = dot(m, vec3(0.3, 0.59, 0.11));
+    m *= ml / (ml + 0.13);
+    col = mix(col, col * 0.5, puddle * fres) + m * mix(0.75 * damp, 1.15, puddle) * mix(0.24, 1.0, fres) * smoothstep(260.0, 150.0, camDist);
+  }
+#endif
   gl_FragColor = vec4(fogged(col, p), 1.0);
   ${FINISH}
 }
@@ -218,13 +252,15 @@ function slabGeometry() {
   return g
 }
 
-export function Ground({ stops, stopUniform }: { stops: Stop[]; stopUniform: { value: THREE.Vector4[] } }) {
+export function Ground({ stops, stopUniform, mirror }: { stops: Stop[]; stopUniform: { value: THREE.Vector4[] }; mirror: Mirror | null }) {
   const { material, plane, slabs } = useMemo(() => {
     const material = new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fragment,
+      defines: mirror ? { WET: '' } : {},
       uniforms: {
         ...shared,
+        ...mirror?.uniforms,
         uStops: stopUniform,
         uStopColors: { value: stops.map((s) => new THREE.Color(s.color)).concat(Array.from({ length: Math.max(0, MAX_STOPS - stops.length) }, () => new THREE.Color(0))) },
       },
@@ -232,7 +268,7 @@ export function Ground({ stops, stopUniform }: { stops: Stop[]; stopUniform: { v
     const plane = new THREE.PlaneGeometry(9000, 9000)
     plane.rotateX(-Math.PI / 2)
     return { material, plane, slabs: slabGeometry() }
-  }, [stops, stopUniform])
+  }, [stops, stopUniform, mirror])
 
   useEffect(
     () => () => {

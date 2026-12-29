@@ -83,15 +83,15 @@ function Lamps({ heads }: { heads: ReturnType<typeof lampHeads> }) {
       return o.matrix.clone()
     })
     const posts = instanced(post, new THREE.MeshStandardMaterial({ color: '#4a505c', metalness: 0.25, roughness: 0.55, emissive: new THREE.Color('#14120f') }), mats)
-    const lenses = instanced(lens, new THREE.MeshBasicMaterial({ color: LAMP_COLOR.clone().multiplyScalar(1.4), toneMapped: false }), mats)
+    const lenses = instanced(lens, new THREE.MeshBasicMaterial({ color: LAMP_COLOR.clone().multiplyScalar(11), toneMapped: false }), mats)
     const glow = makeGlow(heads.length)
     const pos = glow.geometry.attributes.position as THREE.BufferAttribute
     const col = glow.geometry.attributes.color as THREE.BufferAttribute
     const size = glow.geometry.attributes.aSize as THREE.BufferAttribute
     heads.forEach((h, i) => {
-      pos.setXYZ(i, h.x, 7.75, h.z)
-      col.setXYZ(i, LAMP_COLOR.r * 0.55, LAMP_COLOR.g * 0.55, LAMP_COLOR.b * 0.55)
-      size.setX(i, 4.2)
+      pos.setXYZ(i, h.x, KERB + 7.88, h.z)
+      col.setXYZ(i, LAMP_COLOR.r * 0.9, LAMP_COLOR.g * 0.8, LAMP_COLOR.b * 0.66)
+      size.setX(i, 2.6)
     })
     return { posts, lenses, glow }
   }, [heads])
@@ -140,7 +140,7 @@ function signalHeads(): Head[] {
 }
 
 const LENS_Y = [4.42, 4.07, 3.72] // red, amber, green
-const ON = [new THREE.Color('#ff2a1f'), new THREE.Color('#ffae1a'), new THREE.Color('#22e07a')]
+const ON = [new THREE.Color('#ff2a1f'), new THREE.Color('#ffae1a'), new THREE.Color('#22e07a')].map((c) => c.multiplyScalar(5))
 const OFF = [new THREE.Color('#2a0806'), new THREE.Color('#2a1d05'), new THREE.Color('#052414')]
 
 export function Signals({ clock }: { clock: { current: number } }) {
@@ -191,7 +191,7 @@ export function Signals({ clock }: { clock: { current: number } }) {
       const fz = Math.cos(h.ry) * 0.3
       pos.setXYZ(i, h.x + fx, KERB + LENS_Y[lensIndex], h.z + fz)
       const c = ON[lensIndex]
-      col.setXYZ(i, c.r * 0.8, c.g * 0.8, c.b * 0.8)
+      col.setXYZ(i, c.r * 0.12, c.g * 0.12, c.b * 0.12)
     })
     if (changed) {
       kit.lenses.forEach((m) => m.instanceColor && (m.instanceColor.needsUpdate = true))

@@ -25,6 +25,12 @@ export const capabilities = {
     ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) <= 4,
 }
 
+/**
+ * Whether the 3D pages should draw their lighter version: phones and slow machines.
+ * A narrow window on a computer is not a phone, so it keeps the full one.
+ */
+export const lightScene = capabilities.lowPower || (capabilities.smallScreen && capabilities.coarsePointer)
+
 export function prefersReducedMotion(): boolean {
   return mq('(prefers-reduced-motion: reduce)')
 }

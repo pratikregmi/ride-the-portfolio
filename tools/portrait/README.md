@@ -8,7 +8,8 @@ These scripts turn the photo into the four files the `/me/` page loads from
 | `segment.swift` | Step 1. Cuts the person out of the photo with Apple Vision: `input/mask-person.png`. |
 | `depth.py` | Step 2. Estimates depth with Depth Anything V2 Small, on the CPU: `input/depth-728.npy` and `input/depth-1022.npy`. |
 | `build_assets.py` | Step 3. Builds `pratik-color.webp`, `pratik-data.png`, `pratik-normal.jpg` and `pratik-glow.png`. |
-| `build_rider_face.py` | Bakes the face of the 3D rider on `/ride/`: `rider-face.webp`. Needs only `pratik-color.webp`. |
+| `measure_rider_head.py` | Finds 468 points on the face with MediaPipe and writes the shape of the 3D rider's head: `src/ride/riderFace.ts`. |
+| `build_rider_face.py` | Unwraps the photo through those points: `rider-face.webp`, and where the beard grows, `src/ride/riderBeard.ts`. |
 | `check_face_shape.py` | Measures how much the face changes shape when the head turns or the camera orbits. |
 | `inspect_maps.py` | Prints depth and head weight at face landmarks, to find what bends the face. |
 
@@ -61,18 +62,9 @@ A new photo also needs new coordinates. The head, lens, hand and neck outlines
 in `build_assets.py` and the landmarks in `src/me/rig.ts` are measured in this
 photo's pixels.
 
-The rider on `/ride/` has his face from the same photo. Rebuild it after the
-colour file changes:
-
-```bash
-~/.venvs/portrait/bin/python tools/portrait/build_rider_face.py public/portrait/pratik-color.webp public/portrait/rider-face.webp
-```
-
-It unwraps the side of the face the camera sees, mirrors it, and fills the skin
-behind the sunglasses, which are 3D on the rider. It also evens out the light,
-smooths the skin and keeps the beard and lips crisp, because the 3D scene adds
-its own light. The look of a near-smile comes from the 3D head, not from here. Its `MARKS` are measured in
-this photo's pixels and match the head in `src/ride/riderGeometry.ts`.
+The rider on `/ride/` has his head and face from the same photo; see the last
+section. The sunglasses outline and the cut-out in those two scripts are also in
+this photo's pixels.
 
 ## Why the face keeps its shape
 
@@ -109,3 +101,25 @@ Some change is natural: a real head also changes shape on screen when it
 turns. If an edit pushes these numbers up, the face will look warped. The
 script copies constants from `portraitMaterial.ts`, `rig.ts` and
 `PortraitScene.tsx`, so update it if those change.
+
+## Rebuild the rider's head and face (/ride/)
+
+These two scripts need a few more packages and the face landmark model (4 MB,
+from Google's MediaPipe). Download the model once:
+
+```bash
+~/.venvs/portrait/bin/pip install mediapipe scipy opencv-python-headless
+curl -L -o tools/portrait/input/face_landmarker.task \
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+```
+
+Then run both, in this order. The first one runs without a network connection,
+so nothing can leave the Mac:
+
+```bash
+sandbox-exec -p '(version 1)(allow default)(deny network*)' \
+  ~/.venvs/portrait/bin/python tools/portrait/measure_rider_head.py tools/portrait/input/photo.jpg \
+  tools/portrait/input/face_landmarker.task tools/portrait/input/landmarks.npz src/ride/riderFace.ts
+~/.venvs/portrait/bin/python tools/portrait/build_rider_face.py tools/portrait/input/photo.jpg \
+  tools/portrait/input/landmarks.npz public/portrait/rider-face.webp src/ride/riderBeard.ts
+```

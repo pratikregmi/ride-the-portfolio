@@ -1,13 +1,19 @@
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Stars } from '@react-three/drei'
 import * as THREE from 'three'
-import { Beacons, Buildings, Ground, Traffic } from '../scene/City'
+import { Beacons, Buildings } from '../scene/City'
 import { Avatar, type AvatarHandle, type AvatarPose } from '../scene/Avatar'
 import { WebLine, createWebLineState } from '../scene/WebLine'
-import { createHoloMaterial, createSkyMaterial } from '../scene/materials'
-import { G_PITCH, G_STREET, HALF_X, districtAt } from './level'
-import { CHEST, attach, detach, findAnchor, groundBelow, raycastBoxes, step } from './physics'
+import { createHoloMaterial, createSkyMaterial, toLight } from '../scene/materials'
+import { createPost } from '../scene/post'
+import { lightScene } from '../lib/capabilities'
+import { createFacadeMaterial } from './facade'
+import { GameStreet } from './GameStreet'
+import { GameTraffic } from './GameTraffic'
+import { stepTraffic } from './carSim'
+import { districtAt } from './level'
+import { CHEST, attach, detach, findAnchor, groundBelow, raycastBoxes, ride, step } from './physics'
 import type { GameRuntime } from './runtime'
 import { sound } from '../lib/sound'
 
@@ -18,7 +24,7 @@ const WEB_TAP = 0.22
 const CLIMB_INSET = 0.16
 
 function Sky() {
-  const material = useMemo(() => createSkyMaterial(), [])
+  const material = useMemo(() => (lightScene ? createSkyMaterial() : toLight(createSkyMaterial(), 0.75, 1.55)), [])
   return (
     <mesh material={material}>
       <sphereGeometry args={[900, 32, 16]} />
@@ -59,7 +65,6 @@ function BadgesView({ rt }: { rt: GameRuntime }) {
           <mesh geometry={beamGeo} scale={[1, b.pos.y, 1]}>
             <meshBasicMaterial color={b.def.color} transparent opacity={0.2} depthWrite={false} toneMapped={false} />
           </mesh>
-          <pointLight color={b.def.color} intensity={6} distance={7} />
         </group>
       ))}
     </>
@@ -74,7 +79,7 @@ function LandmarksView({ rt }: { rt: GameRuntime }) {
   const mats = useMemo(
     () =>
       rt.level.landmarks.map((l) => {
-        const m = createHoloMaterial(l.def.color)
+        const m = lightScene ? createHoloMaterial(l.def.color) : toLight(createHoloMaterial(l.def.color))
         m.uniforms.uOpacity.value = 0.55
         return m
       }),
@@ -144,6 +149,20 @@ function AnchorMarker({ target }: { target: { pos: THREE.Vector3; visible: boole
   )
 }
 
+/** A round shadow that fades out at the edge. */
+function makeSoftSpot() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 64
+  const g = c.getContext('2d')!
+  const r = g.createRadialGradient(32, 32, 4, 32, 32, 32)
+  r.addColorStop(0, 'rgba(0,0,0,1)')
+  r.addColorStop(0.45, 'rgba(0,0,0,.6)')
+  r.addColorStop(1, 'rgba(0,0,0,0)')
+  g.fillStyle = r
+  g.fillRect(0, 0, 64, 64)
+  return new THREE.CanvasTexture(c)
+}
+
 function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean; reduced: boolean }) {
   const avatar = useRef<AvatarHandle>(null!)
   const shadow = useRef<THREE.Mesh>(null!)
@@ -151,7 +170,10 @@ function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean
   const pose = useRef<AvatarPose>({ mode: 'idle', speed: 0 })
   const web = useMemo(() => createWebLineState(), [])
   const marker = useMemo(() => ({ pos: new THREE.Vector3(), visible: false }), [])
-  const { camera } = useThree()
+  const { camera, gl } = useThree()
+  useEffect(() => {
+    if (new URLSearchParams(location.search).has('debug')) (window as unknown as Record<string, unknown>).__game = { rt, camera, gl }
+  }, [rt, camera, gl])
   const persp = camera as THREE.PerspectiveCamera
   const tmp = useMemo(
     () => ({
@@ -168,6 +190,8 @@ function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean
     }),
     [],
   )
+  const softSpot = useMemo(() => makeSoftSpot(), [])
+  useEffect(() => () => softSpot.dispose(), [softSpot])
   const frame = useRef(0)
   const missTimer = useRef(0)
   const lastSecond = useRef(-1)
@@ -196,6 +220,14 @@ function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean
     if (!playing) {
       sticky.current = p.attached
       skipRelease.current = false
+    }
+
+    // The traffic runs behind the title screen too, and stops with the game.
+    if (playing || rt.status === 'intro') {
+      rt.trafficTime += dt
+      const inRoad = p.pos.y < 1.2 && !p.carrier
+      if (stepTraffic(rt.level.vehicles, rt.trafficTime, dt, inRoad ? p.pos.x : NaN, inRoad ? p.pos.z : NaN)) sound.rideHorn()
+      if (playing) cam.yaw += ride(p)
     }
 
     if (playing) {
@@ -278,6 +310,14 @@ function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean
           rt.events.onSummit()
         }
       }
+      if (ev.boarded) {
+        sound.land(0.35)
+        if (!rt.firstRide && p.carrier && p.carrier.speed > 2) {
+          rt.firstRide = true
+          rt.events.onFirstRide()
+        }
+      }
+      if (ev.bumped) sound.land(0.6)
       if (p.pos.y < -5) p.pos.copy(rt.level.spawn)
 
       // Sound for what just happened this frame.
@@ -407,7 +447,7 @@ function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean
     shadow.current.position.set(p.pos.x, gy + 0.06, p.pos.z)
     const h = p.pos.y - gy
     shadow.current.scale.setScalar(Math.max(0.4, 1.2 - h * 0.03))
-    ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.55 - h * 0.012)
+    ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.85 - h * 0.018)
 
     // Chase camera with collision.
     const speed = p.vel.length()
@@ -439,15 +479,41 @@ function PlayerAndLoop({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean
       <WebLine state={web} width={2.6} />
       <AnchorMarker target={marker} />
       <mesh ref={shadow} rotation-x={-Math.PI / 2}>
-        <circleGeometry args={[0.7, 24]} />
-        <meshBasicMaterial color="#000000" transparent opacity={0.5} depthWrite={false} />
+        <planeGeometry args={[2.2, 2.2]} />
+        <meshBasicMaterial map={softSpot} color="#000000" transparent opacity={0.5} depthWrite={false} />
       </mesh>
     </>
   )
 }
 
+/** Draws the frame: HDR, glow round the lamps and signs, and a filmic tone map. */
+function Picture() {
+  const { gl } = useThree()
+  const post = useMemo(() => createPost(gl, { samples: 4, bloom: 0.5, threshold: 1.1, vignette: 0.28 }), [gl])
+  useEffect(() => () => post.dispose(), [post])
+  useFrame(({ scene, camera }, dt) => post.render(scene, camera as THREE.PerspectiveCamera, dt), 1)
+  return null
+}
+
+/** Lowers the resolution a step when the machine cannot keep up. */
+function KeepSmooth() {
+  const { gl, setDpr } = useThree()
+  const seen = useRef({ time: 0, frames: 0 })
+  useFrame((_, dt) => {
+    // A long gap is a hidden tab or a load, not a slow frame.
+    if (dt > 0.25) return
+    const s = seen.current
+    s.time += dt
+    s.frames++
+    if (s.time < 1.5) return
+    const now = gl.getPixelRatio()
+    if (s.time / s.frames > 0.024 && now > 0.8) setDpr(Math.max(0.8, now - 0.2))
+    s.time = s.frames = 0
+  })
+  return null
+}
+
 export function GameScene({ rt, touch, reduced }: { rt: GameRuntime; touch: boolean; reduced: boolean }) {
-  const lanes = useMemo(() => Array.from({ length: 7 }, (_, i) => (i - 3) * G_PITCH), [])
   return (
     <>
       <color attach="background" args={['#04050a']} />
@@ -457,14 +523,16 @@ export function GameScene({ rt, touch, reduced }: { rt: GameRuntime; touch: bool
       <hemisphereLight args={['#7b93ff', '#1a0d18', 1.15]} />
       <ambientLight intensity={0.25} />
       <directionalLight position={[-40, 90, 60]} intensity={1.5} color="#b9c8ff" />
-      <Buildings buildings={rt.level.buildings} fogDensity={FOG} />
-      <Ground size={HALF_X * 6} pitch={G_PITCH} street={G_STREET} fogDensity={FOG} />
-      <Traffic lanes={lanes} extent={HALF_X * 2 + 40} count={120} fogDensity={FOG} />
+      <Buildings buildings={rt.level.buildings} fogDensity={FOG} make={createFacadeMaterial} />
+      <GameStreet rt={rt} fogDensity={FOG} />
       <Beacons buildings={rt.level.buildings} minHeight={40} />
       <BadgesView rt={rt} />
       <PlayerAndLoop rt={rt} touch={touch} reduced={reduced} />
       {/* After the player loop, so labels project with this frame's camera. */}
       <LandmarksView rt={rt} />
+      <GameTraffic rt={rt} />
+      <KeepSmooth />
+      {!lightScene && <Picture />}
     </>
   )
 }

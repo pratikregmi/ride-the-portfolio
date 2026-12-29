@@ -2,7 +2,7 @@ import { portfolio } from '../content/profile'
 import { webTravel } from '../lib/webshot'
 import { actions } from '../lib/ui'
 
-/** The short version for someone hiring: three checkable facts, the CV and a way to write. */
+/** The short version of his work: three checkable facts, the CV and a way to write. */
 export function Brief() {
   const { brief, contact, identity } = portfolio
   const linkedin = contact.links.find((l) => l.kind === 'linkedin')
@@ -13,7 +13,7 @@ export function Brief() {
       <div className="brief__inner" data-reveal>
         <div className="brief__lead">
           <h2 id="brief-title" className="brief__title" tabIndex={-1} data-section-heading>
-            Hiring? Start here.
+            My work at a glance
           </h2>
           <p>
             {identity.current.title} at {identity.current.organization}, based in {identity.location}.

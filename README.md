@@ -4,18 +4,21 @@
 you can scroll through, ride through on a superbike, or swing through on a web.
 It runs in the browser, with no game engine and no downloaded 3D models.
 
-[![Watch the 30-second reel](reel/cover.jpg)](reel/pratik-portfolio-reel.mp4)
+![Pratik on the green superbike at night: the opening of the ride](docs/cover.jpg)
+
+[Watch the 30-second reel](reel/pratik-portfolio-reel.mp4)
 
 ## Three pages
 
 | | |
 | --- | --- |
-| ![The main page](public/og-image.jpg) | **`/` The portfolio.** The city follows your scroll. It opens with what a hiring manager needs, then replays real runs of my video pipelines step by step, from their logs, refusals included. |
-| ![The ride](public/og-ride.jpg) | **`/ride/` Ride the portfolio.** Nine towers on a loop road, one for each project and my current role. Ride it yourself, or sit behind me on the guided tour. |
+| ![The main page](public/og-image.jpg) | **`/` The portfolio.** The city follows your scroll. It opens with my work at a glance, then replays real runs of my video pipelines step by step, from their logs, refusals included. |
+| ![The ride: filtering past a taxi on a wet street at night, a project tower on the left](docs/ride.jpg) | **`/ride/` Ride the portfolio.** Nine towers on a loop road, one for each project and my current role. Ride it yourself, or sit behind me on the guided tour. |
 | ![Meet me in 3D](public/og-me.jpg) | **`/me/` Meet me in 3D.** My photo, given depth in a shader. It looks at you, and it answers typed questions from the portfolio's own content. |
 
 **Web Explorer**, a small game, is on the main page too: swing across the
-rooftops, collect skill badges and find the project towers.
+rooftops, collect skill badges and find the project towers. Taxis, microbuses and
+buses stop at signals and keep left below, and you can ride on their roofs.
 
 ## How it is built
 
@@ -111,7 +114,7 @@ src/
   content/     all the words and facts, and the real runs
   sections/    the main page, section by section
   scene/       the main page's 3D city, the hero and the skills universe
-  game/        Web Explorer: level, physics, input and HUD
+  game/        Web Explorer: level, physics, traffic, street, input and HUD
   me/          the depth portrait, head and eye movement, question matching
   ride/        the ride: physics, traffic, autopilot, city, bike and rider
   lib/         sound, focus, capability checks and small helpers

@@ -6,6 +6,7 @@
  * Bike space: +z forward, +y up, +x is the rider's left.
  */
 import * as THREE from 'three'
+import { faceSomewhere } from '../scene/normals'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 
 export type V3 = [number, number, number]
@@ -234,6 +235,7 @@ export function merge(list: THREE.BufferGeometry[]) {
     v += g.attributes.position.count
     g.dispose()
   }
+  faceSomewhere(nrm, idx)
   const out = new THREE.BufferGeometry()
   out.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3))

@@ -73,7 +73,8 @@ void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
   vTop = aTop;
-  vAng = atan(position.x, position.z);
+  // Measured from the north, where the high peaks are, so the join is behind the low hills in the south.
+  vAng = atan(position.x, -position.z);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `
@@ -83,25 +84,36 @@ ${COMMON}
 uniform float uSnow;
 uniform vec3 uRock;
 uniform float uHaze;
+uniform float uRadius;
 varying vec3 vWorld;
 varying float vTop;
 varying float vAng;
+/** The mountain's relief at a point on its face, in kilometres along and up: ridges running down from the peaks. */
+float relief(vec2 q) {
+  float v = 0.0;
+  float a = 0.5;
+  q.x += 0.12 * sin(q.y * 1.7 + q.x);
+  for (int i = 0; i < 5; i++) {
+    float r = 1.0 - abs(2.0 * vnoise(q) - 1.0);
+    v += a * r * r;
+    q = mat2(1.5, 1.1, -1.1, 1.5) * q + 7.3;
+    a *= 0.5;
+  }
+  return v;
+}
 void main() {
   float y = vWorld.y;
   float rel = clamp(y / max(vTop, 1.0), 0.0, 1.0);
-  float ridges = fbm(vec2(vAng * 160.0, y * 0.012));
-  float streaks = fbm(vec2(vAng * 900.0, y * 0.05));
-  float snowLine = mix(0.42, 0.62, ridges) - 0.1 * uSnow;
-  float snow = smoothstep(snowLine, snowLine + 0.06, rel) * uSnow;
-  snow *= 0.55 + 0.45 * smoothstep(0.3, 0.6, streaks);
-  // faces turned to the moon catch more light
-  vec3 toMoon = normalize(vec3(uMoonDir.x, 0.0, uMoonDir.z));
-  vec3 out2 = normalize(vec3(vWorld.x, 0.0, vWorld.z));
-  float facing = 0.55 + 0.45 * (sin(vAng * 47.0 + ridges * 9.0) * 0.5 + 0.5) * max(dot(-out2, -toMoon) * 0.5 + 0.5, 0.2);
-  vec3 rock = uRock * (0.7 + 0.5 * ridges);
-  vec3 col = mix(rock, vec3(0.3, 0.34, 0.44) * facing, snow);
+  vec2 q = vec2(vAng * uRadius, y * 0.8) * 0.0042;
+  float h = relief(q);
+  // Lit from the moon's side: slopes that rise towards it are bright, the far sides fall into blue shade.
+  float lit = clamp(0.42 + (h - relief(q + vec2(0.11, 0.09))) * 1.7, 0.0, 1.0);
+  float line = 0.4 + 0.22 * (h - 0.4);
+  float snow = smoothstep(line, line + 0.16, rel + 0.22 * (h - 0.4)) * uSnow;
+  vec3 col = uRock * (0.5 + 1.1 * lit);
+  col = mix(col, mix(vec3(0.035, 0.045, 0.085), vec3(0.2, 0.225, 0.29), lit * lit), snow);
   // haze towards the horizon colour, thickest at the foot
-  col = mix(col, ${HORIZON}, uHaze * (1.0 - 0.6 * rel));
+  col = mix(col, ${HORIZON}, uHaze * (1.0 - 0.75 * rel * rel));
   gl_FragColor = vec4(col, 1.0);
   ${FINISH}
 }
@@ -110,13 +122,14 @@ void main() {
 /** A ring of peaks: heights from layered 1D noise, tallest to the north (-z). */
 function ringGeometry(radius: number, base: number, range: number, northBias: number, seed: number) {
   const rand = mulberry32(seed)
-  const N = 1100
-  const octaves = [3, 7, 17, 41, 97].map((f) => ({ f, ph: rand() * Math.PI * 2, a: 1 / Math.sqrt(f) }))
+  const N = 2600
+  const octaves = [3, 7, 17, 41, 97, 211].map((f) => ({ f, ph: rand() * Math.PI * 2, a: 1 / Math.sqrt(f) }))
   const height = (a: number) => {
     let v = 0
     let norm = 0
     for (const o of octaves) {
-      v += o.a * (0.5 + 0.5 * Math.sin(a * o.f + o.ph) * Math.cos(a * o.f * 0.37 + o.ph * 1.7))
+      // Whole numbers of waves, so the ring meets itself. The absolute value makes peaks sharp and valleys round.
+      v += o.a * (1 - Math.abs(Math.sin(a * o.f + o.ph) * Math.cos(a * Math.round(o.f * 0.37) + o.ph * 1.7)))
       norm += o.a
     }
     v /= norm
@@ -155,13 +168,13 @@ export function Sky() {
     const far = new THREE.ShaderMaterial({
       vertexShader: mtnVertex,
       fragmentShader: mtnFragment,
-      uniforms: { ...shared, uSnow: { value: 1 }, uRock: { value: new THREE.Color().setRGB(0.012, 0.015, 0.025) }, uHaze: { value: 0.5 } },
+      uniforms: { ...shared, uSnow: { value: 1 }, uRock: { value: new THREE.Color().setRGB(0.012, 0.015, 0.025) }, uHaze: { value: 0.62 }, uRadius: { value: 3400 } },
       side: THREE.DoubleSide,
     })
     const near = new THREE.ShaderMaterial({
       vertexShader: mtnVertex,
       fragmentShader: mtnFragment,
-      uniforms: { ...shared, uSnow: { value: 0 }, uRock: { value: new THREE.Color().setRGB(0.006, 0.008, 0.01) }, uHaze: { value: 0.35 } },
+      uniforms: { ...shared, uSnow: { value: 0 }, uRock: { value: new THREE.Color().setRGB(0.006, 0.008, 0.01) }, uHaze: { value: 0.35 }, uRadius: { value: 1750 } },
       side: THREE.DoubleSide,
     })
     return {
@@ -169,7 +182,7 @@ export function Sky() {
       far,
       near,
       dome: new THREE.SphereGeometry(5000, 48, 24),
-      farRing: ringGeometry(3400, 160, 980, 0.78, 11),
+      farRing: ringGeometry(3400, 190, 640, 0.7, 11),
       nearRing: ringGeometry(1750, 40, 230, 0.2, 5),
     }
   }, [])

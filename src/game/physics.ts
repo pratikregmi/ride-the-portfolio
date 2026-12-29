@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Building } from '../scene/cityLayout'
+import type { Vehicle } from './carSim'
 import type { Anchor, Box, Level } from './level'
 
 export const GRAVITY = 32
@@ -50,6 +51,8 @@ export interface Player {
   wallCooldown: number
   /** Which way "right" on the stick moves along the wall, as seen from the camera. */
   wallSide: 1 | -1
+  /** The vehicle being ridden. While set, `vel` is measured on board it. */
+  carrier: Vehicle | null
 }
 
 /** A building face: nx, nz is its outward normal (one of them is 0). */
@@ -72,6 +75,10 @@ export interface StepEvents {
   landedOn: Building | null
   jumped: boolean
   dashed: boolean
+  /** Landed on a vehicle's roof or bonnet. */
+  boarded: boolean
+  /** Pushed aside by a moving vehicle. */
+  bumped: boolean
 }
 
 export function createPlayer(spawn: THREE.Vector3): Player {
@@ -91,6 +98,7 @@ export function createPlayer(spawn: THREE.Vector3): Player {
     wall: null,
     wallCooldown: 0,
     wallSide: 1,
+    carrier: null,
   }
 }
 
@@ -108,6 +116,7 @@ export function resetPlayer(p: Player, spawn: THREE.Vector3) {
   p.wall = null
   p.wallCooldown = 0
   p.wallSide = 1
+  p.carrier = null
 }
 
 const tmp = {
@@ -123,12 +132,15 @@ export function cameraForward(yaw: number, out = new THREE.Vector3()) {
 }
 
 export function step(p: Player, input: StepInput, level: Level, frameDt: number): StepEvents {
-  const events: StepEvents = { landedOn: null, jumped: false, dashed: false }
+  const events: StepEvents = { landedOn: null, jumped: false, dashed: false, boarded: false, bumped: false }
   const { fwd, right, wish } = tmp
   cameraForward(input.camYaw, fwd)
   right.set(Math.cos(input.camYaw), 0, -Math.sin(input.camYaw))
   wish.set(0, 0, 0).addScaledVector(fwd, input.move.y).addScaledVector(right, input.move.x)
   if (wish.lengthSq() > 1) wish.normalize()
+
+  // A web pulls the player off the vehicle they stand on.
+  if (p.carrier && !p.grounded) leave(p)
 
   // One-shot actions happen once per frame, before integration.
   if (input.jump) {
@@ -144,6 +156,7 @@ export function step(p: Player, input: StepInput, level: Level, frameDt: number)
       p.vel.addScaledVector(fwd, 3)
       events.jumped = true
     } else if (p.grounded || p.airTime < 0.12) {
+      if (p.carrier) leave(p)
       p.vel.y = JUMP
       p.grounded = false
       p.airTime = 1
@@ -243,14 +256,25 @@ function substep(p: Player, input: StepInput, level: Level, dt: number, events: 
   }
 
   // Collisions.
+  const riding = p.carrier
+  p.carrier = null
   p.grounded = false
   p.support = null
   let wallHit: Wall | null = null
   for (const box of level.boxes) wallHit = collide(p, box, prevY) ?? wallHit
+  for (const v of level.vehicles) collideVehicle(p, v, prevY, riding === v, events)
   if (p.pos.y <= 0) {
     p.pos.y = 0
     if (p.vel.y < 0) p.vel.y = 0
     p.grounded = true
+  }
+  if (riding !== p.carrier) {
+    // Speed is measured on board a vehicle, and in the street everywhere else.
+    if (riding) addSpeed(p, riding, 1)
+    if (p.carrier) {
+      addSpeed(p, p.carrier, -1)
+      if (!riding) events.boarded = true
+    }
   }
   clampToBounds(p, level)
 
@@ -280,6 +304,98 @@ function clampToBounds(p: Player, level: Level) {
   } else if (p.pos.z > bnd.maxZ) {
     p.pos.z = bnd.maxZ
     p.vel.z = Math.min(0, p.vel.z)
+  }
+}
+
+// Vehicles -----------------------------------------------------------------
+
+function addSpeed(p: Player, v: Vehicle, k: number) {
+  p.vel.x += Math.sin(v.heading) * v.speed * k
+  p.vel.z += Math.cos(v.heading) * v.speed * k
+}
+
+/** Step off a vehicle, keeping its speed. */
+function leave(p: Player) {
+  if (!p.carrier) return
+  addSpeed(p, p.carrier, 1)
+  p.carrier = null
+}
+
+/** Carries the player along with the vehicle they stand on. Call after the traffic has moved. Returns the turn. */
+export function ride(p: Player) {
+  const v = p.carrier
+  if (!v) return 0
+  // Where they stood on it before it moved, turned with it.
+  const rx = p.pos.x - (v.x - v.dx)
+  const rz = p.pos.z - (v.z - v.dz)
+  const c = Math.cos(v.dh)
+  const s = Math.sin(v.dh)
+  p.pos.x = v.x + rx * c + rz * s
+  p.pos.z = v.z - rx * s + rz * c
+  p.facing += v.dh
+  return v.dh
+}
+
+/** Stand on a vehicle's roof or bonnet, or be pushed out of its side. */
+function collideVehicle(p: Player, v: Vehicle, prevY: number, riding: boolean, events: StepEvents) {
+  const rx = p.pos.x - v.x
+  const rz = p.pos.z - v.z
+  const reach = v.spec.long / 2 + RADIUS
+  if (rx * rx + rz * rz > (reach + 1) * (reach + 1) || p.pos.y >= v.spec.tall + 0.1) return
+  const fx = Math.sin(v.heading)
+  const fz = Math.cos(v.heading)
+  // Its own axes: z forward, x to its left.
+  const z = rx * fx + rz * fz
+  const x = rx * fz - rz * fx
+  const foot = RADIUS * 0.5
+  const hx = v.spec.half
+  if (Math.abs(x) < hx + foot) {
+    let top = -1
+    for (const [from, to, h] of v.spec.decks) if (z > from - foot && z < to + foot && h > top && (prevY >= h - 0.12 || (riding && h - prevY < 0.75))) top = h
+    if (top >= 0 && p.pos.y <= top + 0.001 && p.vel.y <= 0.01) {
+      p.pos.y = top
+      p.vel.y = 0
+      p.grounded = true
+      p.carrier = v
+      return
+    }
+  }
+  // How high the body is beside the player: they pass over the bonnet, not through the cabin.
+  let wall = 0
+  for (const [from, to, h] of v.spec.decks) if (z > from - RADIUS && z < to + RADIUS) wall = Math.max(wall, h)
+  if (p.pos.y >= wall - 0.12) return
+  const ox = hx + RADIUS - Math.abs(x)
+  const oz = reach - Math.abs(z)
+  if (ox <= 0 || oz <= 0) return
+  let nx: number
+  let nz: number
+  let deep: number
+  if (ox < oz) {
+    const side = x < 0 ? -1 : 1
+    nx = fz * side
+    nz = -fx * side
+    deep = ox
+  } else {
+    const side = z < 0 ? -1 : 1
+    nx = fx * side
+    nz = fz * side
+    deep = oz
+  }
+  p.pos.x += nx * deep
+  p.pos.z += nz * deep
+  const push = (nx * fx + nz * fz) * v.speed
+  const into = p.vel.x * nx + p.vel.z * nz - push
+  if (into < 0) {
+    p.vel.x -= nx * into
+    p.vel.z -= nz * into
+  }
+  if (push > 3) {
+    // Caught by a moving vehicle: tossed clear, never hurt.
+    p.vel.x += nx * 3
+    p.vel.z += nz * 3
+    p.vel.y = Math.max(p.vel.y, 6)
+    p.airTime = 1
+    events.bumped = true
   }
 }
 
@@ -328,6 +444,7 @@ function tryGrab(p: Player, hit: Wall, input: StepInput) {
   }
   p.attached = false
   p.wall = { box: hit.box, nx: hit.nx, nz: hit.nz }
+  p.carrier = null
   p.grounded = false
   p.support = null
   p.airTime = 0
@@ -536,6 +653,7 @@ export function attach(p: Player, anchor: Anchor) {
     p.wall = null
     p.wallCooldown = 0.3
   } else if (p.grounded) {
+    leave(p)
     // Web launch: a grounded attach throws the player toward the anchor so the
     // swing starts at once, instead of a hop in place back onto the roof.
     const dx = anchor.pos.x - p.pos.x
@@ -553,6 +671,7 @@ export function attach(p: Player, anchor: Anchor) {
 export function vault(p: Player, box: Box) {
   p.attached = false
   p.wall = null
+  p.carrier = null
   const rise = Math.max(0.6, box.top + 1 - p.pos.y)
   p.vel.y = Math.sqrt(2 * GRAVITY * rise)
   const cx = (box.minX + box.maxX) / 2 - p.pos.x
@@ -578,6 +697,16 @@ export function groundBelow(level: Level, x: number, z: number, y: number) {
   let h = 0
   for (const b of level.boxes) {
     if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ && b.top <= y + 0.1 && b.top > h) h = b.top
+  }
+  for (const v of level.vehicles) {
+    const rx = x - v.x
+    const rz = z - v.z
+    if (Math.abs(rx) > 5 || Math.abs(rz) > 5) continue
+    const fx = Math.sin(v.heading)
+    const fz = Math.cos(v.heading)
+    const along = rx * fx + rz * fz
+    if (Math.abs(rx * fz - rz * fx) > v.spec.half) continue
+    for (const [from, to, top] of v.spec.decks) if (along >= from && along <= to && top <= y + 0.1 && top > h) h = top
   }
   return h
 }

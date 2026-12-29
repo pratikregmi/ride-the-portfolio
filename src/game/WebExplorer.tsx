@@ -142,6 +142,10 @@ export default function WebExplorer() {
       sound.achievement()
       pushToast({ kind: 'achievement', title: 'First Swing', body: 'Your first web. Tap again (or jump) to let go and fly.' })
     },
+    onFirstRide: () => {
+      sound.achievement()
+      pushToast({ kind: 'achievement', title: 'Free Ride', body: 'You are on a moving roof. Stay for the trip, or web off it with extra speed.' })
+    },
     onFirstClimb: () => {
       sound.tick()
       pushToast({

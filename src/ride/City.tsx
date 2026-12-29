@@ -109,6 +109,50 @@ float slab(float d, float hw, float aa) {
   return clamp((hw - abs(d)) / max(aa, 1e-4) + 0.5, 0.0, 1.0);
 }
 
+/**
+ * A room behind a window, as a box the eye looks into: the wall, floor or ceiling its line meets first, lit
+ * from a lamp near the ceiling. \`w\` is the point on the window in metres from its middle, \`slope\` the eye's line.
+ */
+vec3 roomAt(vec2 w, vec2 slope, vec2 hs, float deep, float id, vec3 lamp, bool office) {
+  vec2 s = slope + vec2(1e-4);
+  vec2 side = (w + sign(s) * hs) / s;
+  float t = min(min(side.x, side.y), deep);
+  vec3 q = vec3(w - s * t, t);
+  float r1 = hash12(vec2(id, 1.7));
+  float r2 = hash12(vec2(id, 5.3));
+  float r3 = hash12(vec2(id, 9.1));
+  vec3 paint = mix(vec3(0.62, 0.56, 0.47), mix(vec3(0.42, 0.5, 0.52), vec3(0.6, 0.42, 0.34), step(0.5, r2)), step(0.55, r1));
+  if (office) paint = vec3(0.56, 0.58, 0.6);
+  vec3 c = paint;
+  vec3 at = office ? vec3(0.0, hs.y - 0.05, deep * 0.45) : vec3((r1 - 0.5) * hs.x, hs.y - 0.45, deep * (0.35 + 0.3 * r2));
+  float glow = 0.0;
+  if (t >= deep - 1e-3) {
+    // back wall: a door, a picture or shelves
+    float door = step(abs(q.x - (r3 - 0.5) * hs.x), 0.42) * step(q.y, -hs.y + 2.05);
+    float art = step(abs(q.x + (r3 - 0.5) * hs.x), 0.45) * step(abs(q.y - 0.12), 0.3);
+    c = mix(c, vec3(0.2, 0.13, 0.08), door * step(0.35, r2));
+    c = mix(c, mix(vec3(0.12, 0.2, 0.28), vec3(0.4, 0.16, 0.1), r1), art * (1.0 - door));
+  } else if (side.y < side.x) {
+    if (q.y < 0.0) c = office ? vec3(0.16, 0.17, 0.19) : vec3(0.3, 0.19, 0.11);
+    else {
+      c = vec3(0.75);
+      if (office) glow = step(abs(fract(q.z / 1.5) - 0.5), 0.12) * step(abs(q.x), hs.x * 0.72);
+    }
+  }
+  vec3 L = at - q;
+  float d2 = dot(L, L);
+  float light = 1.5 / (0.55 + d2) + 0.16;
+  // furniture: a dark shape standing a step into the room
+  vec2 f = w - slope * 1.3;
+  float high = -hs.y + 0.55 + 0.55 * r2;
+  float thing = step(abs(f.x - (r2 - 0.5) * hs.x), 0.35 + 0.5 * r3) * step(f.y, high);
+  c = mix(c * light, vec3(0.055, 0.045, 0.04) * (0.7 + light), thing * step(1.3, t));
+  // the lamp itself
+  vec2 b = w - slope * at.z - at.xy;
+  if (!office) glow = max(glow, smoothstep(0.17, 0.1, length(b * vec2(1.0, 1.35))) * step(at.z, t));
+  return lamp * (c + glow * 3.2);
+}
+
 vec3 skyRefl(vec3 r) {
   float t = clamp(r.y * 0.5 + 0.5, 0.0, 1.0);
   return mix(vec3(0.03, 0.028, 0.034), vec3(0.008, 0.012, 0.026), t);
@@ -167,14 +211,16 @@ void main() {
     vec3 warm = vec3(1.0, 0.72, 0.42);
     vec3 cool = vec3(0.74, 0.84, 1.0);
     vec3 lightCol = r2 < 0.62 ? warm : (r2 < 0.93 ? cool : vec3(0.4, 0.55, 1.0) * (0.75 + 0.25 * sin(uTime * 7.0 + r1 * 40.0)));
-    float bright = 0.45 + 0.85 * hash13(vec3(id * 1.7, seed));
-    // A lit room: brighter near the ceiling, a lamp somewhere, curtains or blinds.
+    float bright = hash13(vec3(id * 1.7, seed));
+    bright = 0.3 + 1.05 * bright * bright;
+    // Curtains or blinds in front of the room.
     vec2 q = wi / (half2 * 2.0);
-    vec2 room = (w - slope * 1.7) / (half2 * 2.0);
     float r3 = hash13(vec3(id * 3.1 + 7.0, seed * 5.0));
-    float glowSpot = exp(-dot(room - vec2(r3 - 0.5, 0.25), room - vec2(r3 - 0.5, 0.25)) * 7.0);
-    vec3 winLit = lightCol * bright * (0.3 + 0.32 * smoothstep(-0.6, 0.6, room.y) + 0.75 * glowSpot);
-    winLit *= 1.0 - 0.45 * smoothstep(-0.12, -0.3, room.y) * step(0.35, fract(room.x * 1.7 + r3 * 9.0)) * step(0.3, r3);
+    // Offices are one long room behind several panes; homes have a room to each window.
+    vec2 span = glass ? vec2(colW * 1.5, floorH * 0.5) : vec2(colW, floorH) * 0.5;
+    vec2 inRoom = glass ? vec2((fract(cell.x / 3.0) - 0.5) * colW * 3.0, w.y) : w;
+    float roomId = glass ? floor(cell.x / 3.0) * 7.0 + id.y * 131.0 + faceId * 17.0 + seed * 991.0 : id.x * 7.0 + id.y * 131.0 + faceId * 17.0 + seed * 991.0;
+    vec3 winLit = roomAt(inRoom, slope, span - 0.04, glass ? 5.0 : 3.4, roomId, lightCol * bright * 1.25, glass);
     if (glass) {
       float blind = step(fract(r3 * 17.0), 0.4) * step(0.5 - 0.75 * fract(r3 * 29.0), q.y);
       winLit *= 1.0 - blind * (0.35 + 0.15 * sin(q.y * 150.0) * smoothstep(0.03, 0.005, aaY));
@@ -182,7 +228,8 @@ void main() {
       float drawn = 0.5 - 0.42 * fract(r3 * 23.0);
       float cloth = smoothstep(drawn - 0.02, drawn + 0.02, abs(q.x)) * step(0.25, fract(r3 * 41.0));
       vec3 dye = mix(vec3(0.95, 0.62, 0.42), vec3(0.62, 0.66, 0.72), step(0.5, fract(r3 * 59.0)));
-      winLit = mix(winLit, lightCol * dye * bright * (0.42 + 0.1 * sin(q.x * 70.0)), cloth);
+      float fold = sin(q.x * 38.0 + 2.0 * sin(q.x * 11.0 + r3 * 20.0));
+      winLit = mix(winLit, lightCol * dye * bright * (0.34 + 0.14 * fold) * (0.75 + 0.5 * smoothstep(-0.6, 0.5, q.y)), cloth * (0.86 + 0.14 * fold));
     }
     vec3 R = reflect(-V, n);
     vec3 winDark = skyRefl(R) * (glass ? 1.3 : 0.8) + vec3(0.02, 0.018, 0.015) * vnoise(vec2(u, y) * 0.2);
@@ -218,7 +265,7 @@ void main() {
     // Far away the windows average into a glow instead of shimmering.
     float fw = max(fwidth(cell.x), fwidth(cell.y));
     float far = smoothstep(0.3, 0.85, fw);
-    vec3 avgWin = mix(winDark, mix(warm, cool, 0.3) * 0.75, litFrac);
+    vec3 avgWin = mix(winDark, mix(warm, cool, 0.3) * 0.42, litFrac);
     // The opening's own sides, the frame, then the glass.
     vec3 reveal = wallLit * (wi.y > half2.y ? 0.25 : 0.55);
     vec3 frame = (glass ? vec3(0.05, 0.055, 0.065) : mix(vec3(0.5, 0.48, 0.45), vec3(0.16, 0.11, 0.08), step(0.5, fract(seed * 31.0)))) * (lightW + 0.03);

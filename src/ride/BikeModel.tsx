@@ -11,12 +11,12 @@
 import { useEffect, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import { capabilities } from '../lib/capabilities'
+import { lightScene } from '../lib/capabilities'
 import { AXLE_F, AXLE_R, GRIP, HEAD_STOCK, makeBody, makeFork, makeWheel, RAKE } from './bikeGeometry'
 import { makeBikeEnvironment } from './env'
 import { block, merge } from './geometry'
 import { makeMaterials, type MatName, type Mats, type PartSet } from './bikeMaterials'
-import { ANKLE, ARM, HEAD_AT, HIP, LEG, makeHair, makeHead, makeHelmet, makeHips, makeLimbs, makeNeck, makeTorso, SHOULDER, WAIST, WRIST } from './riderGeometry'
+import { ANKLE, ARM, HEAD_AT, HIP, LEG, makeBeard, makeHair, makeHead, makeHelmet, makeHips, makeLimbs, makeNeck, makeTorso, SHOULDER, WAIST, WRIST } from './riderGeometry'
 import { Occluder } from './shade'
 import { sim, ui } from './state'
 
@@ -83,7 +83,7 @@ interface Limb {
 }
 
 /** Phones and slow machines get fewer shade rays and no live shadow. */
-const LOW = capabilities.lowPower || capabilities.smallScreen
+const LOW = lightScene
 
 export function BikeModel({ parts }: { parts: BikeParts }) {
   const gl = useThree((s) => s.gl)
@@ -133,7 +133,8 @@ export function BikeModel({ parts }: { parts: BikeParts }) {
       hips,
       dashCase,
       head: keep(makeHead()),
-      hair: keep(makeHair(LOW ? 0.6 : 1)),
+      hair: keep(makeHair(LOW ? 0.4 : 1)),
+      beard: keep(makeBeard(LOW ? 0.4 : 1)),
       helmet: keep(makeHelmet()),
       wf,
       wr,
@@ -189,6 +190,7 @@ export function BikeModel({ parts }: { parts: BikeParts }) {
       gloves: [null, null] as (THREE.Group | null)[],
       grips: [null, null] as (THREE.Object3D | null)[],
       key: null as THREE.SpotLight | null,
+      rim: null as THREE.SpotLight | null,
     }),
     [],
   )
@@ -220,6 +222,17 @@ export function BikeModel({ parts }: { parts: BikeParts }) {
         shadow-bias={-0.0006}
         shadow-normalBias={0.012}
         shadow-radius={3}
+      />
+      <spotLight
+        ref={(l) => {
+          pose.rim = l
+          if (l) l.target = kit.keyTarget
+        }}
+        color="#a9c6ff"
+        intensity={0}
+        decay={0}
+        angle={0.42}
+        penumbra={0.8}
       />
       <primitive object={kit.keyTarget} />
       <group ref={(g) => void (parts.lean = g)}>
@@ -283,6 +296,7 @@ export function BikeModel({ parts }: { parts: BikeParts }) {
                       <group ref={(g) => void (parts.head = g)}>
                         <group ref={(g) => void (pose.gaze = g)}>
                           <Parts set={kit.head} m={m} />
+                          <Parts set={kit.beard} m={m} />
                           <group ref={(g) => void (pose.hair = g)}>
                             <Parts set={kit.hair} m={m} />
                           </group>
@@ -372,6 +386,7 @@ interface Pose {
   gloves: (THREE.Group | null)[]
   grips: (THREE.Object3D | null)[]
   key: THREE.SpotLight | null
+  rim: THREE.SpotLight | null
 }
 
 const A = new THREE.Vector3()
@@ -529,13 +544,16 @@ function usePose(parts: BikeParts, pose: Pose) {
       root.updateWorldMatrix(true, false)
       root.worldToLocal(A)
       const flat = Math.hypot(A.x, A.z) || 1
-      const x = facing ? (A.x / flat) * 3 - (A.z / flat) * 2.9 : 2
-      const z = facing ? (A.z / flat) * 3 + (A.x / flat) * 2.9 : -1.6
+      const x = facing ? (A.x / flat) * 1.7 - (A.z / flat) * 3.7 : 2
+      const z = facing ? (A.z / flat) * 1.7 + (A.x / flat) * 3.7 : -1.6
       st.lx = near(st.lx, x, 2.5, dt)
       st.lz = near(st.lz, z, 2.5, dt)
-      pose.key.position.set(st.lx, 3.6, st.lz)
-      st.light = near(st.light, facing ? 2.5 : 0.8, 2.5, dt)
+      pose.key.position.set(st.lx, 3.4, st.lz)
+      // A cooler edge light from behind him, opposite, so he stands clear of the dark street.
+      pose.rim?.position.set(-st.lx * 0.9 - (facing ? (A.x / flat) * 2.4 : 0), 2.9, -st.lz * 0.9 - (facing ? (A.z / flat) * 2.4 : 0))
+      st.light = near(st.light, facing ? 2.9 : 0.8, 2.5, dt)
       pose.key.intensity = st.light
+      if (pose.rim) pose.rim.intensity = facing || st.light > 1 ? (st.light - 0.8) * 0.85 : 0
     }
   })
 }

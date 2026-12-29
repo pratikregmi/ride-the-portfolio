@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Vehicle } from './carSim'
 import { generateCity, mulberry32, type Building } from '../scene/cityLayout'
 import { BADGES, LANDMARKS, ZONES, type BadgeDef, type LandmarkDef } from './gameContent'
 
@@ -53,6 +54,8 @@ export interface Level {
   districts: District[]
   summit: Building
   spawn: THREE.Vector3
+  /** Traffic, moved by `carSim.ts`. */
+  vehicles: Vehicle[]
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }
 }
 
@@ -179,6 +182,7 @@ export function buildLevel(): Level {
     landmarks,
     districts,
     summit: summitB,
+    vehicles: [],
     spawn: new THREE.Vector3(spawnB.x, spawnB.h, spawnB.z),
     bounds: { minX: -HALF_X - 12, maxX: HALF_X + 12, minZ: -HALF_Z - 12, maxZ: HALF_Z + 12 },
   }

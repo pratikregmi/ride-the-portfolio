@@ -12,8 +12,8 @@ import {
 
 const unitBox = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0)
 
-export function Buildings({ buildings, fogDensity }: { buildings: Building[]; fogDensity?: number }) {
-  const material = useMemo(() => createBuildingMaterial(fogDensity), [fogDensity])
+export function Buildings({ buildings, fogDensity, make = createBuildingMaterial }: { buildings: Building[]; fogDensity?: number; make?: (density?: number) => THREE.ShaderMaterial }) {
+  const material = useMemo(() => make(fogDensity), [fogDensity, make])
   const mesh = useMemo(() => {
     const geo = unitBox.clone()
     const seeds = new Float32Array(buildings.length)

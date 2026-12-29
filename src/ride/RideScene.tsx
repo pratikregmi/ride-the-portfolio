@@ -24,6 +24,8 @@ import { Cars } from './Cars'
 import { bikeVsCars, stepTraffic } from './traffic'
 import { MAX_STOPS, districtAt, type Box } from './world'
 import { markRideReady } from './ready'
+import { createMirror, NOT_MIRRORED } from '../scene/mirror'
+import { createPost } from '../scene/post'
 
 /** Render resolution limits, as multiples of a CSS pixel. */
 const MIN_DPR = 0.75
@@ -40,7 +42,7 @@ export default function RideScene(props: SceneProps) {
     <Canvas
       className="ride-canvas"
       dpr={maxDpr(props.lowPower)}
-      gl={{ antialias: !props.lowPower, powerPreference: 'high-performance', stencil: false }}
+      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov: 42, near: 0.1, far: 7000, position: [world.spawn.x + 3, 1.3, world.spawn.z - 3] }}
       onCreated={({ gl, scene }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping
@@ -67,6 +69,9 @@ function RideWorld({ lowPower, reducedMotion, onAction }: SceneProps) {
     return { value: v }
   }, [])
   const { gl, scene } = useThree()
+  // The wet road mirrors the street, except on slow machines and phones, where the lamps only glint on it.
+  const mirror = useMemo(() => (lowPower || capabilities.coarsePointer ? null : createMirror(gl)), [gl, lowPower])
+  useEffect(() => () => mirror?.dispose(), [mirror])
 
   useEffect(() => {
     const env = makeNightEnvironment(gl)
@@ -83,15 +88,43 @@ function RideWorld({ lowPower, reducedMotion, onAction }: SceneProps) {
       <directionalLight position={[MOON_DIR.x * 300, MOON_DIR.y * 300, MOON_DIR.z * 300]} intensity={0.32} color="#a9bce0" />
       <pointLight ref={lampLight} color={LAMP_COLOR} intensity={40} distance={30} decay={1.6} position={[0, 8, 0]} />
       <Sky />
-      <Ground stops={world.stops} stopUniform={stopUniform} />
+      <Ground stops={world.stops} stopUniform={stopUniform} mirror={mirror} />
       <City world={world} nextRef={nextRef} />
       <Street heads={heads} clock={clock} light={lowPower} />
-      <Cars cars={sim.cars} lowPower={lowPower} />
       <BikeModel parts={parts} />
       <BikeShadow parts={parts} />
       <Loop parts={parts} heads={heads} clock={clock} nextRef={nextRef} stopUniform={stopUniform} lampLight={lampLight} lowPower={lowPower} reducedMotion={reducedMotion} onAction={onAction} />
+      {/* After the loop: it needs this frame's traffic and camera. */}
+      <Cars cars={sim.cars} board={world.districts[0]?.name ?? ''} lowPower={lowPower} />
+      <Picture mirror={mirror} parts={parts} lowPower={lowPower} />
     </>
   )
+}
+
+/** Draws each frame: the mirror for the wet road, then the scene through the picture pipeline. */
+function Picture({ mirror, parts, lowPower }: { mirror: ReturnType<typeof createMirror> | null; parts: BikeParts; lowPower: boolean }) {
+  const { gl, camera } = useThree()
+  const post = useMemo(() => createPost(gl, { samples: lowPower && !capabilities.coarsePointer ? 0 : 4, focus: !lowPower, bloom: 0.55, threshold: 1.05, vignette: 0.42 }), [gl, lowPower])
+  const st = useRef({ focus: 4, blur: 0 })
+  useEffect(() => {
+    camera.layers.enable(NOT_MIRRORED)
+    return () => post.dispose()
+  }, [camera, post])
+  useFrame(({ scene }, dt) => {
+    const cam = camera as THREE.PerspectiveCamera
+    const u = ui.get()
+    // Portraits only: before the ride, and when he has stopped to talk. On the move everything stays sharp.
+    const still = u.phase === 'intro' || (!!u.card && Math.abs(sim.bike.speed) < 1.2)
+    const s = st.current
+    s.blur = near(s.blur, still ? 1 : 0, 2.2, Math.min(dt, 0.05))
+    if (parts.root) s.focus = Math.max(1, cam.position.distanceTo(parts.root.position) + 0.9)
+    // One set of shadows serves both drawings of the scene.
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    mirror?.render(scene, cam)
+    post.render(scene, cam, dt, s.focus, s.blur)
+  }, 1)
+  return null
 }
 
 /** A soft contact shadow that stays under the wheels as the bike leans. */

@@ -6,7 +6,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent as RMouseEvent, type PointerEvent as RPointerEvent } from 'react'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { SoundToggle } from '../components/SoundToggle'
-import { capabilities, prefersReducedMotion } from '../lib/capabilities'
+import { capabilities, lightScene, prefersReducedMotion } from '../lib/capabilities'
 import { sound } from '../lib/sound'
 import { channelOf, portfolio, projectById } from '../content/profile'
 import { bindKeys, releaseAll, touch, type Action } from './input'
@@ -69,7 +69,7 @@ function pause() {
 export function RidePage() {
   const u = useUi()
   const webgl = capabilities.webgl
-  const lowPower = capabilities.lowPower || capabilities.smallScreen
+  const lowPower = lightScene
   const reduced = prefersReducedMotion()
   const coarse = capabilities.coarsePointer
   const [sceneFailed, setSceneFailed] = useState(false)

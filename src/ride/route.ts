@@ -7,7 +7,7 @@
  */
 import { steerFor, type Bike, type Controls } from './bike'
 import type { Car } from './traffic'
-import { lightAt, STOP_LINE, type Axis } from './traffic'
+import { lightAt, offsets, reach, soon, STOP_LINE, type Axis } from './traffic'
 import { EDGE, keepLeft, LINES, LOOP, RIDE_LANE, type World } from './world'
 
 export interface Route {
@@ -347,17 +347,33 @@ export function drive(
   const fz = Math.cos(b.heading)
   let standoff = false
   for (const c of cars) {
-    const rx = c.x - b.x
-    const rz = c.z - b.z
-    const fwd = rx * fx + rz * fz
-    if (fwd <= 0 || fwd > 34) continue
-    const lat = Math.abs(rx * fz - rz * fx)
-    if (lat > 1.5) continue
-    const gap = fwd - 2.25 - 1.1 - 2
-    const same = fx * Math.sin(c.heading) + fz * Math.cos(c.heading)
-    // Nose to nose, or closer than it would ever stop behind a car, and the car stands too: each is waiting for the other.
-    if (gap < (same < -0.4 ? 1.2 : -0.9) && c.speed < 0.3 && !p.holding) standoff = true
-    target = Math.min(target, Math.max(0, Math.min((same > 0.4 ? c.speed * same : 0) + gap * 0.6, Math.sqrt(2 * 5 * Math.max(0, gap)))))
+    const cfx = Math.sin(c.heading)
+    const cfz = Math.cos(c.heading)
+    const same = fx * cfx + fz * cfz
+    // Turning into our street ahead of us: ease off and let it in.
+    if (c.indicating && c.speed > 0.8 && same < 0.96 && v > 2) {
+      const rx = c.x - b.x
+      const rz = c.z - b.z
+      const far = rx * fx + rz * fz
+      if (far > 0 && far < 34) {
+        const p1 = soon(c, Math.min(2.2, far / v + 0.6))
+        const sx = p1.x - b.x
+        const sz = p1.z - b.z
+        const gap = far - c.spec.long / 2 - 3.5
+        if (sx * fx + sz * fz > 0 && Math.abs(sx * fz - sz * fx) < c.spec.half + 1.1) target = Math.min(target, Math.max(2, Math.sqrt(2 * 4 * Math.max(0, gap))))
+      }
+    }
+    for (const k of offsets(c)) {
+      const rx = c.x + cfx * k - b.x
+      const rz = c.z + cfz * k - b.z
+      const fwd = rx * fx + rz * fz
+      if (fwd <= 0 || fwd > 34) continue
+      if (Math.abs(rx * fz - rz * fx) > Math.max(1.5, c.spec.half + 0.6)) continue
+      const gap = fwd - reach(c) - 1.1 - 2
+      // Nose to nose, or closer than it would ever stop behind a car, and the car stands too: each is waiting for the other.
+      if (gap < (same < -0.4 ? 1.2 : -0.9) && c.speed < 0.3 && !p.holding) standoff = true
+      target = Math.min(target, Math.max(0, Math.min((same > 0.4 ? c.speed * same : 0) + gap * 0.6, Math.sqrt(2 * 5 * Math.max(0, gap)))))
+    }
   }
   p.target = target
 

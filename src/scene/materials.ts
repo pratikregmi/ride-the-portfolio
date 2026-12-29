@@ -29,6 +29,18 @@ export function fogUniforms(density = FOG_DENSITY) {
 }
 
 /**
+ * The hand-written materials here give the colour seen on screen. A scene drawn
+ * in HDR (post.ts) needs light instead, and lamps brighter than white for the glow.
+ */
+export function toLight<M extends THREE.ShaderMaterial>(m: M, gain = 1, curve = 2.2): M {
+  const end = m.fragmentShader.lastIndexOf('}')
+  m.fragmentShader = `${m.fragmentShader.slice(0, end)}
+    gl_FragColor.rgb = pow(max(gl_FragColor.rgb, 0.0), vec3(${curve.toFixed(2)})) * ${gain.toFixed(3)};
+  }`
+  return m
+}
+
+/**
  * Instanced buildings with procedural windows. The geometry is a unit box with
  * its base at y=0, scaled per instance. Per-instance attributes:
  * aSeed (float) and aAccent (vec3).

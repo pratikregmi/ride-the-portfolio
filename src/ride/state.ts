@@ -118,7 +118,7 @@ export function recoverBike() {
     const u = Math.max(-end, Math.min(end, from + off * dir))
     const x = alongZ ? p.x : u
     const z = alongZ ? u : p.z
-    const free = sim.cars.every((c) => Math.hypot(c.x - x, c.z - z) > 7)
+    const free = sim.cars.every((c) => Math.hypot(c.x - x, c.z - z) > c.spec.long / 2 + 4.7)
     if (!free && off !== 32) continue
     const heading = alongZ ? (dir > 0 ? 0 : Math.PI) : (dir * Math.PI) / 2
     Object.assign(b, createBike(x, z, heading), { odometer: b.odometer, topSpeed: b.topSpeed })

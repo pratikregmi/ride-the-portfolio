@@ -15,6 +15,8 @@ export const WALK = 3.5
 export const HALF = (COLS / 2) * PITCH // 252
 export const LANE_OUT = 5.25
 export const LANE_IN = 1.75
+/** Buses keep nearer the kerb, so the bike can still filter past. */
+export const LANE_BUS = 5.6
 /** Where the bike rides: on the line between the two left-hand lanes, filtering past cars as riders do in Kathmandu. */
 export const RIDE_LANE = 3.5
 /** Road centre lines on both axes. */

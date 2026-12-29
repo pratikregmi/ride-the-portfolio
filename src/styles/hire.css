@@ -1,4 +1,4 @@
-/* The part of the page made for someone hiring: the brief, and the replayed runs. */
+/* The work, up front: the brief, and the replayed runs. */
 
 /* The top padding clears the fixed nav when the page travels here. */
 .brief {
@@ -25,6 +25,7 @@
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .brief__lead p {
