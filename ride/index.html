@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Ride the portfolio of Pratik Regmi | AI Engineer</title>
+    <meta
+      name="description"
+      content="A night ride on a lime-green superbike through a city built from Pratik Regmi's portfolio: nine towers for his projects and current role, skills districts, live traffic that keeps left, and a guided tour."
+    />
+    <meta name="author" content="Pratik Regmi" />
+    <meta name="theme-color" content="#05060b" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Ride the portfolio of Pratik Regmi" />
+    <meta property="og:description" content="A night ride through a city built from my work. Nine towers: one for each project, and one for my current role." />
+    <meta property="og:image" content="/og-ride.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A lime-green superbike at night in a city of lit towers" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ride the portfolio of Pratik Regmi" />
+    <meta name="twitter:description" content="A night ride through a city built from my work." />
+    <meta name="twitter:image" content="/og-ride.jpg" />
+
+    <style>
+      html, body { background: #05060b; margin: 0; }
+      #boot {
+        position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+        background: radial-gradient(60% 50% at 50% 60%, #121a36 0%, #05060b 70%);
+        color: #b5bccd; font: 500 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: 0.28em; text-transform: uppercase; transition: opacity .7s ease, visibility .7s;
+      }
+      #boot.is-done { opacity: 0; visibility: hidden; }
+      #boot .rev { width: 180px; height: 6px; margin: 0 auto 22px; border-radius: 3px; background: rgba(233,238,252,.1); overflow: hidden; }
+      #boot .rev i { display: block; height: 100%; width: 40%; background: linear-gradient(90deg, #7ee000, #ffb547, #ff2d45); animation: boot-rev 1.4s cubic-bezier(.6,0,.4,1) infinite alternate; transform-origin: left; }
+      @keyframes boot-rev { from { transform: scaleX(.2); } to { transform: scaleX(2.5); } }
+      @media (prefers-reduced-motion: reduce) { #boot .rev i { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="boot" role="status" aria-live="polite">
+      <div>
+        <div class="rev" aria-hidden="true"><i></i></div>
+        <div style="text-align: center">Warming up the engine</div>
+      </div>
+    </div>
+    <noscript>
+      <main style="max-width: 640px; margin: 15vh auto; padding: 0 24px; color: #eef1f8; font-family: system-ui, sans-serif; line-height: 1.6">
+        <h1>Ride the portfolio</h1>
+        <p>This page is a 3D ride through Pratik Regmi's work and needs JavaScript.</p>
+        <p>
+          <a style="color: #6fd3ff" href="/">Open the portfolio</a> ·
+          <a style="color: #6fd3ff" href="/Pratik-Regmi-CV.pdf">Download my CV</a> ·
+          <a style="color: #6fd3ff" href="mailto:rpratik.regmi@gmail.com">rpratik.regmi@gmail.com</a>
+        </p>
+      </main>
+      <style>#boot { display: none; }</style>
+    </noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/ride/main.tsx"></script>
+  </body>
+</html>

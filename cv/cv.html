@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Pratik Regmi | CV</title>
+    <meta name="author" content="Pratik Regmi" />
+    <!--
+      Source of public/Pratik-Regmi-CV.pdf. Edit this file, then run `npm run cv`.
+      Keep it to facts Pratik can stand behind (same rule as src/content/profile.ts).
+    -->
+    <style>
+      @font-face {
+        font-family: 'Inter';
+        src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: 'Inter';
+        src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2');
+        font-weight: 100 900;
+        unicode-range: U+0100-024F, U+1E00-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      @font-face {
+        font-family: 'Unbounded';
+        src: url('../node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2') format('woff2');
+        font-weight: 200 900;
+      }
+      @font-face {
+        font-family: 'JetBrains Mono';
+        src: url('../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+        font-weight: 100 800;
+      }
+
+      @page {
+        size: A4;
+        margin: 0;
+      }
+
+      :root {
+        --ink: #11152a;
+        --ink-2: #39405a;
+        --muted: #6a7290;
+        --line: #e2e6f0;
+        --red: #e0243f;
+        --blue: #2c5cf0;
+        --side: #f4f6fb;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: #fff;
+        color: var(--ink);
+        font-family: 'Inter', system-ui, sans-serif;
+        font-size: 8.9pt;
+        line-height: 1.4;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+
+      .page {
+        position: relative;
+        width: 210mm;
+        height: 297mm;
+        overflow: hidden;
+        display: grid;
+        grid-template-columns: 1fr 64mm;
+        /* minmax(0, 1fr) keeps the columns at the page height, so the build
+           script can measure when their content runs past the bottom. */
+        grid-template-rows: auto minmax(0, 1fr);
+      }
+
+      /* Header ------------------------------------------------------------ */
+      header {
+        grid-column: 1 / -1;
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8mm;
+        padding: 9mm 13mm 6.5mm;
+        border-bottom: 1px solid var(--line);
+      }
+
+      header::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -1px;
+        height: 2px;
+        background: linear-gradient(90deg, var(--red), var(--blue) 60%, transparent);
+      }
+
+      .name {
+        display: flex;
+        align-items: center;
+        gap: 4mm;
+        margin: 0;
+        font-family: 'Unbounded', sans-serif;
+        font-size: 23pt;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        line-height: 1;
+        text-transform: uppercase;
+      }
+
+      .name span {
+        color: var(--red);
+      }
+
+      .emblem {
+        width: 9.5mm;
+        height: 9.5mm;
+        flex: none;
+      }
+
+      .headline {
+        margin: 2.6mm 0 0;
+        font-size: 10.5pt;
+        font-weight: 600;
+        color: var(--blue);
+      }
+
+      .contact {
+        display: grid;
+        gap: 1.1mm;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: 8.2pt;
+        color: var(--ink-2);
+      }
+
+      .contact li {
+        display: inline-flex;
+        align-items: center;
+        gap: 1.6mm;
+      }
+
+      .contact svg {
+        width: 3.2mm;
+        height: 3.2mm;
+        fill: none;
+        stroke: var(--blue);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* Columns ----------------------------------------------------------- */
+      main,
+      aside {
+        min-height: 0;
+      }
+
+      main {
+        padding: 6mm 7mm 8mm 13mm;
+      }
+
+      aside {
+        padding: 6mm 9mm 8mm 7mm;
+        background: var(--side);
+      }
+
+      section + section {
+        margin-top: 4.4mm;
+      }
+
+      h2 {
+        display: flex;
+        align-items: center;
+        gap: 2.4mm;
+        margin: 0 0 2.4mm;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 7.6pt;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--red);
+      }
+
+      h2::before {
+        content: '';
+        width: 1.8mm;
+        height: 1.8mm;
+        background: var(--red);
+        transform: rotate(45deg);
+      }
+
+      h2::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
+
+      aside h2::after {
+        background: #dde2ee;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      .summary {
+        color: var(--ink-2);
+      }
+
+      /* Entries ----------------------------------------------------------- */
+      .entry + .entry {
+        margin-top: 2.7mm;
+      }
+
+      .entry__top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 4mm;
+      }
+
+      .entry__title {
+        margin: 0;
+        font-size: 9.8pt;
+        font-weight: 700;
+      }
+
+      .entry__title small {
+        font-weight: 500;
+        font-size: 8.9pt;
+        color: var(--ink-2);
+      }
+
+      .when {
+        flex: none;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 7.4pt;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+        white-space: nowrap;
+      }
+
+      .entry__sub {
+        margin: 0.4mm 0 0;
+        font-size: 8.6pt;
+        font-weight: 600;
+        color: var(--blue);
+      }
+
+      .entry__org {
+        margin: 0.2mm 0 0;
+        color: var(--ink-2);
+      }
+
+      .education .entry + .entry {
+        margin-top: 2mm;
+      }
+
+      .entry__title a::after {
+        content: ' \2197';
+        font-size: 7pt;
+        font-weight: 500;
+        color: var(--muted);
+      }
+
+      .more {
+        margin: 3mm 0 0;
+        font-size: 8.4pt;
+        color: var(--ink-2);
+      }
+
+      .more strong,
+      .more b,
+      .more a {
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .tech {
+        margin: 0.6mm 0 0;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 7.1pt;
+        color: var(--muted);
+      }
+
+      ul.points {
+        margin: 1.4mm 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      ul.points li {
+        position: relative;
+        padding-left: 3.6mm;
+        color: var(--ink-2);
+      }
+
+      ul.points li + li {
+        margin-top: 0.9mm;
+      }
+
+      ul.points li::before {
+        content: '';
+        position: absolute;
+        left: 0.4mm;
+        top: 0.62em;
+        width: 1.5mm;
+        height: 1.5mm;
+        border-radius: 0.3mm;
+        background: var(--red);
+        opacity: 0.85;
+      }
+
+      strong {
+        color: var(--ink);
+        font-weight: 650;
+      }
+
+      /* Sidebar ----------------------------------------------------------- */
+      .skill + .skill {
+        margin-top: 2.3mm;
+      }
+
+      .skill h3 {
+        margin: 0 0 0.9mm;
+        font-size: 8.1pt;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9mm;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .tags li {
+        padding: 0.2mm 1.4mm;
+        border: 1px solid #d5dbea;
+        border-radius: 1.1mm;
+        background: #fff;
+        font-size: 7pt;
+        line-height: 1.35;
+        color: var(--ink-2);
+      }
+
+      .tags li.key {
+        border-color: color-mix(in srgb, var(--blue) 45%, #d5dbea);
+        color: var(--blue);
+        font-weight: 600;
+      }
+
+      .side-entry + .side-entry {
+        margin-top: 2.4mm;
+      }
+
+      .side-entry h3 {
+        margin: 0;
+        font-size: 8.4pt;
+        font-weight: 700;
+      }
+
+      .side-entry p {
+        font-size: 8pt;
+        color: var(--ink-2);
+      }
+
+      .side-entry .when {
+        display: block;
+        margin-top: 0.4mm;
+      }
+
+      .verify {
+        color: var(--blue);
+        font-weight: 600;
+      }
+
+      .interests {
+        font-size: 8.2pt;
+        color: var(--ink-2);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header>
+        <div>
+          <h1 class="name">
+            <svg class="emblem" viewBox="0 0 40 40" aria-hidden="true">
+              <path d="M20 2.5l15.2 8.75v17.5L20 37.5 4.8 28.75v-17.5z" fill="none" stroke="#e0243f" stroke-width="2.4" />
+              <path d="M20 10l8.7 5v10L20 30l-8.7-5V15z" fill="#2c5cf0" opacity="0.9" />
+              <circle cx="20" cy="20" r="3" fill="#fff" />
+            </svg>
+            Pratik <span>Regmi</span>
+          </h1>
+          <p class="headline">AI Engineer · LLMs, Agentic AI, RAG &amp; Prompt Engineering</p>
+        </div>
+        <ul class="contact">
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 6l9 7 9-7" /></svg>
+            <a href="mailto:rpratik.regmi@gmail.com">rpratik.regmi@gmail.com</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8v18H8zM11 18h2" /></svg>
+            <a href="tel:+9779867306189">+977-9867306189</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 100-5 2.5 2.5 0 000 5z" /></svg>
+            Kathmandu, Nepal
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h3v10H5zM6.5 4.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11 9h3v1.5c.6-1 1.8-1.7 3.2-1.7 2.6 0 3.3 1.8 3.3 4.2v6h-3v-5.4c0-1.3-.3-2.3-1.6-2.3-1.4 0-1.9 1-1.9 2.4V19h-3z" /></svg>
+            <a href="https://www.linkedin.com/in/pratik-regmi-93ab07307/">linkedin.com/in/pratik-regmi-93ab07307</a>
+          </li>
+          <li>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.4-4.5-2.2-6.3-2.7M15 21v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" /></svg>
+            <a href="https://github.com/pratikregmi">github.com/pratikregmi</a>
+          </li>
+        </ul>
+      </header>
+
+      <main>
+        <section>
+          <h2>Profile</h2>
+          <p class="summary">
+            AI engineer building with <strong>LLMs</strong>: <strong>AI agents and agentic workflows</strong> (a code-graph
+            QA agent), <strong>RAG on vector databases</strong>, <strong>prompt engineering</strong> and document AI
+            turning catalogs into structured data at MISUMI Nepal (<strong>90% extraction accuracy</strong>). I also build
+            local-AI video tools and <strong>full-stack products</strong>, including a live online store.
+          </p>
+        </section>
+
+        <section>
+          <h2>Experience</h2>
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title">Junior AI Engineer <small>· MISUMI Nepal, Kathmandu</small></h3>
+              <span class="when">Jul 2025 – Present</span>
+            </div>
+            <ul class="points">
+              <li>
+                Worked on an end-to-end pipeline that turns mechanical engineering PDF catalogs into structured data,
+                reaching <strong>90% accuracy</strong> with the latest models, <strong style="white-space: nowrap">GPT-5.6</strong> and Gemini.
+              </li>
+              <li>
+                Automated <strong>QA review with an AI agent</strong> (ChatGPT, Gemini): it maps the whole repo as a
+                <strong>code graph</strong>, finds what changed and sends QA a ready-to-review report.
+              </li>
+              <li>
+                Worked across the document-AI pipeline: <strong>YOLO layout detection</strong>, OCR, LLM extraction, page
+                linking and context memory that <strong>cuts repeat API calls</strong>.
+              </li>
+              <li>
+                Packaged the pipeline in <strong>Docker</strong> and deployed it on <strong>AWS</strong> with the AI team leads.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section>
+          <h2>Selected projects</h2>
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title">Fun Facts AI <small>· one command, from story to uploaded Short</small></h3>
+              <span class="when">Dec 2026 – Present</span>
+            </div>
+            <p class="tech">Python · Ollama · Kokoro TTS · faster-whisper · three.js · Remotion · Playwright</p>
+            <ul class="points">
+              <li>
+                A local LLM writes; code and a second pass <strong>check every sentence against the source</strong>. One run
+                refused five topics, then uploaded the sixth, in <strong>17 min 45 s</strong>.
+              </li>
+            </ul>
+          </div>
+
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title"><a href="https://github.com/pratikregmi/satisfying-ai-clipper">Satisfying AI Clipper</a> <small>· local LLM picks the best Shorts</small></h3>
+              <span class="when">Nov 2026 – Present</span>
+            </div>
+            <p class="tech">Python · FastAPI · React · faster-whisper · Ollama · FFmpeg · OpenCV · SQLite</p>
+            <ul class="points">
+              <li>
+                <strong>Local-LLM sentiment analysis</strong> spots funny, hilarious and suspenseful moments; only the
+                <strong>top few (at most five)</strong> become Shorts, picked to hook viewers.
+              </li>
+              <li>
+                Resumable 13-stage pipeline with local vision checks, 1080×1920 renders and YouTube titles, no paid
+                AI API: <strong>39 frames checked instead of 490 scenes</strong>.
+              </li>
+            </ul>
+          </div>
+
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title"><a href="https://darpan-mobile-hub.vercel.app/">New Vision Mobile Center</a> <small>· live online store, built end to end</small></h3>
+              <span class="when">Nov – Dec 2026</span>
+            </div>
+            <p class="tech">React · TypeScript · Firebase Auth · Firestore · Vercel functions · Tailwind CSS</p>
+            <ul class="points">
+              <li>
+                Shipped alone: <strong>email-verified sign-up</strong>, Google sign-in, staff roles enforced by
+                <strong>Firestore security rules</strong>, stock-aware orders and serverless order emails.
+              </li>
+              <li>CDN-cached catalogue (a few reads per visit); <strong>79 unit tests</strong> gate every deploy.</li>
+            </ul>
+          </div>
+
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title">YatraOne <small>· tourism marketplace for Nepal</small></h3>
+              <span class="when">Sep 2026 – Present</span>
+            </div>
+            <p class="tech">Python · FastAPI · SQLAlchemy · React · TypeScript · pytest · GitHub Actions</p>
+            <ul class="points">
+              <li>
+                Auth, bookings, provider verification, messages and an admin console; <strong>200+ backend tests</strong>.
+              </li>
+            </ul>
+          </div>
+
+          <p class="more">
+            <strong>Also:</strong>
+            <b>AI Motion Studio</b> (queued local-AI cartoon shorts, in progress) ·
+            <a href="https://github.com/Pratik-rgp1/sentiment-analysis">Sentiment Analysis App</a> (Flask, BERT NLP) ·
+            <a href="https://github.com/Pratik-rgp1/spacex-landing-prediction">Falcon 9 Landing Predictor</a> (scikit-learn,
+            83.33% test accuracy) · <a href="https://github.com/pratikregmi/explained-visually">Explained Visually</a> (one script in, an AI explainer and four Shorts out)
+          </p>
+        </section>
+
+        <section class="education">
+          <h2>Education</h2>
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title">Bachelor of Honours in Computer Science</h3>
+              <span class="when">2021 – 2024</span>
+            </div>
+            <p class="entry__org">The British College, Thapathali, Kathmandu</p>
+          </div>
+          <div class="entry">
+            <div class="entry__top">
+              <h3 class="entry__title">Higher Secondary Education (+2 Science)</h3>
+              <span class="when">2019 – 2020</span>
+            </div>
+            <p class="entry__org">Kathmandu Model Secondary School, Kathmandu</p>
+          </div>
+        </section>
+      </main>
+
+      <aside>
+        <section>
+          <h2>Skills</h2>
+          <div class="skill">
+            <h3>AI &amp; LLMs</h3>
+            <ul class="tags">
+              <li class="key">GPT-5.6 &amp; ChatGPT</li>
+              <li class="key">Gemini</li>
+              <li class="key">AI agents &amp; code graphs</li>
+              <li class="key">RAG</li>
+              <li class="key">Vector databases</li>
+              <li>Structured outputs</li>
+              <li>Prompt engineering</li>
+              <li>LangChain</li>
+              <li>Hugging Face</li>
+              <li>Local LLMs (Ollama)</li>
+            </ul>
+          </div>
+          <div class="skill">
+            <h3>Document AI &amp; Vision</h3>
+            <ul class="tags">
+              <li class="key">Layout detection (YOLO, Docling)</li>
+              <li>OCR</li>
+              <li>Table extraction</li>
+              <li>Vision-language models</li>
+              <li>Image segmentation</li>
+              <li>OpenCV</li>
+            </ul>
+          </div>
+          <div class="skill">
+            <h3>Content Automation</h3>
+            <ul class="tags">
+              <li class="key">Video clipping</li>
+              <li class="key">Sentiment analysis</li>
+              <li>Whisper</li>
+              <li>Text-to-speech</li>
+              <li>Image generation</li>
+              <li>YouTube content generation</li>
+              <li>FFmpeg</li>
+              <li>Remotion</li>
+              <li>Blender</li>
+            </ul>
+          </div>
+          <div class="skill">
+            <h3>Data Science &amp; ML</h3>
+            <ul class="tags">
+              <li class="key">Scikit-learn</li>
+              <li>Pandas &amp; NumPy</li>
+              <li>EDA &amp; feature engineering</li>
+              <li>Matplotlib &amp; Seaborn</li>
+              <li>Plotly Dash</li>
+            </ul>
+          </div>
+          <div class="skill">
+            <h3>Backend &amp; Web</h3>
+            <ul class="tags">
+              <li class="key">Python</li>
+              <li class="key">FastAPI</li>
+              <li>React &amp; TypeScript</li>
+              <li>Next.js</li>
+              <li>Firebase (Auth, Firestore)</li>
+              <li>Auth &amp; role-based access</li>
+              <li>REST APIs</li>
+              <li>SQLAlchemy</li>
+              <li>Flask</li>
+            </ul>
+          </div>
+          <div class="skill">
+            <h3>Data, Cloud &amp; Tools</h3>
+            <ul class="tags">
+              <li class="key">AWS (EC2, S3)</li>
+              <li class="key">Docker</li>
+              <li>SQL (PostgreSQL, SQLite)</li>
+              <li>Vercel &amp; serverless</li>
+              <li>BullMQ &amp; Redis</li>
+              <li>pytest &amp; CI</li>
+              <li>Git &amp; GitHub</li>
+              <li>Web scraping</li>
+              <li>Jupyter &amp; Colab</li>
+            </ul>
+          </div>
+        </section>
+
+        <section>
+          <h2>Certifications</h2>
+          <div class="side-entry">
+            <h3>IBM Data Science Professional Specialization</h3>
+            <p>
+              Coursera, Jan – Jun 2025 ·
+              <a class="verify" href="https://www.coursera.org/account/accomplishments/specialization/certificate/IBY9PJWGA08R">Verify</a>
+            </p>
+          </div>
+          <div class="side-entry">
+            <h3>Applied Data Science Capstone by IBM</h3>
+            <p>
+              Coursera, May – Jun 2025 ·
+              <a class="verify" href="https://www.coursera.org/account/accomplishments/specialization/certificate/GDQIWNO4ZI1D">Verify</a>
+            </p>
+          </div>
+        </section>
+
+        <section>
+          <h2>Interests</h2>
+          <p class="interests">Riding · Travelling · Exploring · Creative work · YouTube content</p>
+        </section>
+      </aside>
+    </div>
+  </body>
+</html>

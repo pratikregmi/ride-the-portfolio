@@ -1,0 +1,94 @@
+<!doctype html>
+<meta charset="utf-8" />
+<!-- The reel's words, over a clear background. draw(frame) shows one frame. Facts: src/content/profile.ts and runs.ts. -->
+<style>
+  @font-face { font-family: Unbounded; src: url('../../node_modules/@fontsource-variable/unbounded/files/unbounded-latin-wght-normal.woff2'); font-weight: 200 900 }
+  @font-face { font-family: Inter; src: url('../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'); font-weight: 100 900 }
+  @font-face { font-family: Mono; src: url('../../node_modules/@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2'); font-weight: 100 800 }
+  * { box-sizing: border-box; margin: 0 }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: transparent }
+  .cap { position: absolute; left: 72px; right: 72px; color: #f3f6ff; font: 800 88px/1.08 Unbounded; letter-spacing: -0.03em; visibility: hidden }
+  .cap b { color: #b6ff5c; font-weight: 800 }
+  .cap i { color: #ff4a5e; font-style: normal }
+  .line { display: block; overflow: hidden; padding: 6px 0 14px; margin-bottom: -12px }
+  .line > span { display: inline-block; white-space: nowrap; text-shadow: 0 4px 30px rgba(3, 4, 10, 0.65) }
+  .shade { position: absolute; inset: 0; visibility: hidden }
+  .top { background: linear-gradient(180deg, rgba(4, 5, 10, 0.86) 0, rgba(4, 5, 10, 0.7) 380px, rgba(4, 5, 10, 0) 620px) }
+  .solid { background: linear-gradient(180deg, rgba(5, 6, 11, 1) 0, rgba(5, 6, 11, 1) 455px, rgba(5, 6, 11, 0) 540px) }
+  .foot { background: linear-gradient(0deg, rgba(4, 5, 10, 0.95) 0, rgba(4, 5, 10, 0.86) 620px, rgba(4, 5, 10, 0) 1000px) }
+  #short { position: absolute; inset: 0; background: #05060b; visibility: hidden; overflow: hidden }
+  #short .back { position: absolute; inset: -80px; background-size: cover; background-position: center; filter: blur(46px) brightness(0.36) saturate(1.2) }
+  #short .film { position: absolute; left: 215px; top: 530px; width: 650px; height: 1156px; border-radius: 44px; overflow: hidden; box-shadow: 0 40px 120px rgba(0, 0, 0, 0.7), 0 0 0 3px rgba(255, 255, 255, 0.16) }
+  #short img { position: absolute; width: 100%; height: 100%; object-fit: cover }
+  #end { position: absolute; left: 72px; right: 72px; top: 1130px; visibility: hidden; color: #f3f6ff }
+  #end h1 { font: 800 126px/0.98 Unbounded; letter-spacing: -0.03em; text-transform: uppercase }
+  #end h1 em { font-style: normal; color: #ff2d45 }
+  #end .role { margin-top: 30px; font: 600 42px/1.3 Inter }
+  #end .link { display: inline-block; margin-top: 30px; padding: 20px 30px; border-radius: 99px; background: #b6ff5c; color: #0a0d08; font: 700 35px/1 Mono; letter-spacing: -0.02em }
+</style>
+<div class="shade top" id="shade-top"></div>
+<div class="shade solid" id="shade-solid"></div>
+<div class="shade foot" id="shade-foot"></div>
+<div id="short">
+  <div class="back" style="background-image: url('../../public/projects/fun-facts-ai/tulips.jpg')"></div>
+  <div class="film"><img src="../../public/projects/fun-facts-ai/tulips.jpg" /><img id="second" src="../../public/projects/fun-facts-ai/tulips-crowd.jpg" /></div>
+</div>
+<div id="end">
+  <h1><span class="line"><span>Pratik</span></span><span class="line"><span><em>Regmi</em></span></span></h1>
+  <p class="role line"><span>Junior AI Engineer, Kathmandu</span></p>
+  <p class="line"><span class="link">github.com/pratikregmi</span></p>
+</div>
+<script>
+  // [first frame, last frame, top in px, lines, shade behind it, size]
+  const CAPS = [
+    [3, 60, 210, ['My portfolio', 'isn’t a page.']],
+    [62, 120, 210, ['It’s a <b>city</b>', 'you ride through.']],
+    [143, 180, 210, ['Every project', 'gets <b>a tower</b>.']],
+    [360, 435, 215, ['<span id="count"></span>', '<i>refused.</i>'], 'solid'],
+    [435, 480, 215, ['The 6th', '<b>passed.</b>'], 'solid'],
+    [482, 540, 200, ['Made and uploaded', 'in <b>17 min 45 s</b>.'], null, 74],
+    [543, 630, 985, ['Ask me <b>anything</b>.'], null, 80],
+    [692, 750, 1420, ['Or just <b>play</b>.']],
+  ]
+  const els = CAPS.map(([, , top, lines, , size]) => {
+    const e = document.createElement('div')
+    e.className = 'cap'
+    e.style.top = top + 'px'
+    if (size) e.style.fontSize = size + 'px'
+    e.innerHTML = lines.map((l) => `<span class="line"><span>${l}</span></span>`).join('')
+    document.body.append(e)
+    return e
+  })
+  const out = (x) => 1 - (1 - Math.min(1, Math.max(0, x))) ** 4
+  const rise = (root, f) => root.querySelectorAll('.line > span').forEach((s, i) => (s.style.transform = `translateY(${(1 - out((f - i * 3) / 11)) * 118}%)`))
+  const on = (e, v) => (e.style.visibility = v ? 'visible' : 'hidden')
+  const $ = (id) => document.getElementById(id)
+  window.draw = (f) => {
+    const want = { top: 0, solid: 0 }
+    CAPS.forEach(([a, b, , , shade], i) => {
+      const live = f >= a && f < b
+      on(els[i], live)
+      if (live) rise(els[i], f - a)
+      if (live && shade) want[shade] = 1
+    })
+    // It counts with the log: one refusal a beat.
+    const n = Math.min(5, Math.max(1, Math.floor((f - 345) / 15)))
+    $('count').textContent = n + (n === 1 ? ' story' : ' stories')
+    // The run keeps its shade from one caption to the next.
+    if (f >= 338 && f < 480) want.solid = Math.min(1, (f - 338) / 8)
+    want.top = f < 120 ? 0.45 : 0
+    for (const k of ['top', 'solid']) { on($('shade-' + k), want[k] > 0); $('shade-' + k).style.opacity = want[k] }
+    const s = f - 480
+    on($('short'), s >= 0 && s < 60)
+    on($('second'), s >= 30 && s < 60)
+    if (s >= 0 && s < 60) {
+      const k = out(s / 14)
+      $('short').querySelector('.film').style.transform = `translateY(${(1 - k) * 260}px) scale(${0.94 + 0.06 * k + s * 0.0004})`
+    }
+    const e = f - 750
+    on($('end'), e >= 14)
+    on($('shade-foot'), e >= 0)
+    $('shade-foot').style.opacity = Math.min(1, Math.max(0, e / 16))
+    if (e >= 14) rise($('end'), e - 14)
+  }
+</script>

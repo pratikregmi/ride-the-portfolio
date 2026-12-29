@@ -1,0 +1,160 @@
+/* Pratik's line while he rides the visitor round, above the speedometer. */
+.guide {
+  position: absolute;
+  z-index: 11;
+  left: var(--gutter);
+  bottom: calc(max(22px, env(safe-area-inset-bottom)) + 132px);
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  width: min(380px, calc(100vw - 2 * var(--gutter)));
+  pointer-events: none;
+  animation: guide-in 0.45s var(--ease) both;
+}
+.guide-face {
+  display: block;
+  flex: none;
+  width: 58px;
+  height: 58px;
+  padding: 2px;
+  border-radius: 50%;
+  background: conic-gradient(from 200deg, #7ee000, #6fd3ff, #ff2d45, #7ee000);
+}
+.guide-face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  /* The head and shoulders, cropped close. */
+  object-fit: cover;
+  object-position: 40% 27%;
+  background: radial-gradient(circle at 50% 40%, #1a2448, #070912);
+}
+.guide__text {
+  margin: 0;
+  padding: 10px 14px 11px;
+  border: 1px solid rgba(182, 255, 92, 0.38);
+  border-radius: 16px 16px 16px 4px;
+  background: rgba(5, 6, 11, 0.86);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.guide__name {
+  display: block;
+  margin-bottom: 4px;
+  font: 600 10px/1 var(--font-mono);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #b6ff5c;
+}
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* The same face beside a stop's title. */
+.ride-card__by {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 34px 10px 0;
+}
+.ride-card__by .guide-face {
+  width: 40px;
+  height: 40px;
+}
+.ride-card__by .ride-card__kicker {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .ride-card__by .guide-face {
+    width: 30px;
+    height: 30px;
+  }
+}
+@media (max-width: 760px) and (max-height: 800px), (max-height: 500px) {
+  .ride-card__by .guide-face {
+    display: none;
+  }
+}
+
+/* Touch: above the pads and the speedometer, narrower and tighter. */
+.ride[data-touch='on'] .guide {
+  bottom: 214px;
+}
+@media (max-width: 760px) {
+  .guide {
+    gap: 9px;
+  }
+  .guide-face {
+    width: 46px;
+    height: 46px;
+  }
+  .guide__text {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px), (max-height: 500px) {
+  .ride:has(.ride-toast) .guide {
+    visibility: hidden;
+  }
+}
+/* Phones on their side: at the top left, in place of the next-stop line he is reading out. */
+@media (max-height: 500px) {
+  .guide,
+  .ride[data-touch='on'] .guide {
+    top: 56px;
+    bottom: auto;
+    width: min(360px, calc(100vw - 2 * var(--gutter) - 230px));
+  }
+  .ride:has(.guide):not(:has(.ride-toast)) :is(.ride-next, .ride-count, .ride-auto) {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide {
+    animation-duration: 0.01s;
+  }
+}
+
+/* The camera names are longer now; keep the sound icon its full size. */
+.ride-tool--sound .sound-icon {
+  flex: none;
+}
+@media (max-width: 479px) {
+  .ride[data-phase='ride'] .ride-tool--sound,
+  .ride[data-phase='paused'] .ride-tool--sound {
+    /* Its icon says on or off; the name stays for screen readers. */
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+    gap: 0;
+  }
+}
+
+/* Phones held upright: at a stop he turns to the camera above the card, so make room for his face there. */
+@media (max-width: 760px) and (min-height: 501px) {
+  .ride[data-touch='on']:has(.ride-card) :is(.ride-next, .ride-count, .ride-auto) {
+    visibility: hidden;
+  }
+  .ride[data-touch='on'] .ride-card__chips {
+    display: none;
+  }
+  /* A message then goes to the top left, beside the map, not over the card. */
+  .ride[data-touch='on']:has(.ride-card) .ride-toast {
+    top: 56px;
+    left: calc(var(--gutter) + 110px);
+    max-width: 220px;
+  }
+}
+/* On its side there is no room for both: the stop card comes first. */
+@media (max-height: 500px) {
+  .ride[data-touch='on']:has(.ride-card) .ride-toast {
+    visibility: hidden;
+  }
+}

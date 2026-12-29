@@ -1,0 +1,15 @@
+node_modules
+dist
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Private working notes and tools
+NOTES.md
+CLAUDE.md
+.claude/
+
+# The original photo and what is measured from it; the site uses public/portrait/
+tools/portrait/input/

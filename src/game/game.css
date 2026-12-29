@@ -1,0 +1,701 @@
+.game {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: #04050a;
+  color: var(--ink);
+  overscroll-behavior: contain;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Its own stacking context, so anything layered over the canvas (the landmark
+   labels) always stays below the HUD, toasts and touch controls. */
+.game__stage {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+.game__stage.is-captured {
+  cursor: none;
+}
+
+.game__canvas {
+  position: absolute !important;
+  inset: 0;
+}
+
+.game__close {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  z-index: 6;
+  width: 40px;
+  height: 40px;
+  transform: translateX(-50%);
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: rgba(5, 6, 11, 0.6);
+  font-size: 22px;
+  line-height: 1;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.game__close:hover,
+.game__close:focus-visible {
+  opacity: 1;
+}
+
+.game__nolock {
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  z-index: 4;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: rgba(5, 6, 11, 0.75);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* HUD ---------------------------------------------------------------------- */
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.hud__tl {
+  position: absolute;
+  top: 18px;
+  left: 20px;
+}
+
+.hud__brand {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.hud__zone {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 5px 12px 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--zone) 60%, transparent);
+  border-radius: 999px;
+  background: rgba(5, 6, 11, 0.6);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.hud__zone span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--zone);
+  box-shadow: 0 0 10px var(--zone);
+}
+
+.hud__tr {
+  position: absolute;
+  top: 16px;
+  right: 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hud__stat,
+.hud__timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: rgba(5, 6, 11, 0.6);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.hud__stat strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.hud__stat svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 1.8;
+}
+
+.hud__stat--lm svg {
+  stroke: #36e0c2;
+}
+
+.hud__timer {
+  min-width: 66px;
+  justify-content: center;
+  color: var(--ink);
+}
+
+.hud__pause {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: rgba(5, 6, 11, 0.6);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+
+.hud__progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.hud__progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--red), var(--blue));
+  transition: width 0.6s var(--ease);
+}
+
+.hud__reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  border-radius: 50%;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.hud__reticle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+}
+
+.hud__reticle[data-valid='1'] {
+  border-color: var(--cyan);
+  transform: translate(-50%, -50%) scale(1.15);
+}
+
+/* Centred with auto margins, not a transform: framer-motion animates `y`, which
+   writes an inline transform and would discard a translateX(-50%). */
+.hud__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 30px;
+  width: fit-content;
+  margin: 0 auto;
+  max-width: min(92vw, 640px);
+  padding: 10px 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: rgba(5, 6, 11, 0.7);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.toasts {
+  position: absolute;
+  left: 20px;
+  top: 92px;
+  display: grid;
+  gap: 10px;
+  width: min(340px, calc(100vw - 40px));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toast {
+  --zone: var(--cyan);
+  padding: 12px 14px 13px;
+  border: 1px solid color-mix(in srgb, var(--zone) 45%, transparent);
+  border-left: 3px solid var(--zone);
+  border-radius: 6px 14px 14px 6px;
+  background: rgba(5, 6, 11, 0.86);
+}
+
+.toast--achievement {
+  --zone: #3ee08f;
+}
+
+.toast--tip {
+  --zone: #58f0dc;
+}
+
+.toast__meta {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--zone);
+}
+
+.toast__title {
+  margin: 4px 0 2px;
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.toast__body {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.game__labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.game-landmark-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  transform-origin: center;
+  will-change: transform;
+  padding: 4px 10px;
+  border: 1px solid var(--lm);
+  border-radius: 999px;
+  background: rgba(5, 6, 11, 0.8);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fff;
+  pointer-events: none;
+}
+
+.game-landmark-label[data-found='0'] {
+  color: var(--muted);
+  border-style: dashed;
+}
+
+/* Screens ------------------------------------------------------------------ */
+.screen {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 4, 8, 0.72);
+  overflow: auto;
+}
+
+.screen--intro {
+  background:
+    radial-gradient(70% 60% at 50% 40%, rgba(47, 107, 255, 0.18), transparent 70%),
+    rgba(3, 4, 8, 0.66);
+}
+
+.screen--discovery {
+  background: rgba(3, 4, 8, 0.5);
+}
+
+.screen__card {
+  width: min(460px, 100%);
+  padding: clamp(24px, 4vw, 36px);
+  border: 1px solid var(--line-2);
+  border-radius: 24px;
+  background: rgba(9, 11, 20, 0.94);
+  box-shadow: 0 30px 100px -30px rgba(0, 0, 0, 0.9);
+}
+
+.screen__card--wide {
+  width: min(720px, 100%);
+}
+
+.screen__kicker {
+  margin: 0 0 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+.screen__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 5vw, 52px);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+}
+
+.screen__title em {
+  font-style: normal;
+  color: transparent;
+  background: linear-gradient(100deg, var(--red), var(--blue-soft));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.screen__lede {
+  margin: 16px 0 0;
+  color: var(--ink-2);
+}
+
+.screen__controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 24px 0 0;
+}
+
+.screen__controls > div {
+  display: grid;
+  gap: 4px;
+}
+
+.screen__controls dd {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.screen__note {
+  margin: 18px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.screen__actions--stack {
+  flex-direction: column;
+}
+
+.screen__actions--stack .btn {
+  width: 100%;
+}
+
+.screen__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.screen__stats strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.discovery {
+  --zone: #36e0c2;
+  border-color: color-mix(in srgb, var(--zone) 60%, transparent);
+  background:
+    radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--zone) 22%, transparent), transparent 70%),
+    rgba(9, 11, 20, 0.95);
+}
+
+.discovery .screen__kicker {
+  color: var(--zone);
+}
+
+.screen__skills {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.screen__zone {
+  padding: 10px 12px;
+  border-left: 2px solid var(--zone);
+  border-radius: 0 10px 10px 0;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.screen__zone p {
+  margin: 0 0 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--zone);
+}
+
+.screen__zone ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.screen__landmarks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Touch -------------------------------------------------------------------- */
+.touch {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  touch-action: none;
+}
+
+.touch__joy {
+  position: absolute;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: 50%;
+  background: rgba(5, 6, 11, 0.35);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.touch__joy[data-active='1'] {
+  opacity: 1;
+}
+
+.touch__knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.touch__buttons {
+  position: absolute;
+  right: 18px;
+  bottom: 22px;
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas:
+    'zip jump'
+    'web web';
+  gap: 12px;
+  justify-items: end;
+}
+
+.touch__btn {
+  width: 64px;
+  height: 64px;
+  border: 1.5px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(5, 6, 11, 0.55);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  touch-action: none;
+}
+
+.touch__btn:active {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.touch__btn--zip {
+  grid-area: zip;
+}
+
+.touch__btn--jump {
+  grid-area: jump;
+}
+
+.touch__btn--web {
+  grid-area: web;
+  width: 92px;
+  height: 92px;
+  border-color: var(--red);
+  background: rgba(255, 45, 69, 0.28);
+  font-size: 13px;
+}
+
+/* Phones: close top-left, counters top-right, then the zone banner, the hint
+   and toasts stacked down the left so nothing collides with the thumb controls. */
+@media (max-width: 760px) {
+  .hud__brand {
+    display: none;
+  }
+
+  .hud__tr {
+    top: 12px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .hud__stat,
+  .hud__timer {
+    height: 32px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .hud__stat strong {
+    font-size: 13px;
+  }
+
+  .hud__timer {
+    min-width: 54px;
+  }
+
+  .hud__pause {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hud__tl {
+    top: 54px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .hud__zone {
+    margin: 0;
+    max-width: 100%;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+
+  .hud__hint {
+    top: 92px;
+    bottom: auto;
+    max-width: calc(100vw - 20px);
+    padding: 8px 12px;
+    border-radius: 14px;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .toasts {
+    top: 150px;
+    left: 10px;
+    width: min(300px, calc(100vw - 20px));
+  }
+
+  .toast__title {
+    font-size: 14px;
+  }
+
+  .toast__body {
+    font-size: 12px;
+  }
+
+  .screen__controls {
+    grid-template-columns: 1fr;
+  }
+
+  .game__close {
+    top: 12px;
+    left: 10px;
+    width: 32px;
+    height: 32px;
+    transform: none;
+    font-size: 18px;
+  }
+}
+
+.hud__sound {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  background: rgba(5, 6, 11, 0.6);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.hud__sound[aria-pressed='true'] {
+  color: #58f0dc;
+  border-color: rgba(88, 240, 220, 0.55);
+}
+
+.screen__sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.screen__sound[aria-pressed='true'] {
+  color: #58f0dc;
+  border-color: rgba(88, 240, 220, 0.55);
+}
+
+@media (max-width: 760px) {
+  .hud__sound {
+    width: 32px;
+    height: 32px;
+  }
+}

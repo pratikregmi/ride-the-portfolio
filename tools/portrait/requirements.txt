@@ -1,0 +1,6 @@
+# Only for rebuilding the /me/ portrait files (Python 3.13). The site itself does not use Python.
+# Pinned to the versions that built the current files, so a rebuild gives the same bytes.
+numpy==2.5.5
+pillow==13.0.0
+# only for depth.py (step 2)
+onnxruntime==1.32.0
